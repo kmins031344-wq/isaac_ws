@@ -1,0 +1,234 @@
+{
+ "avante_cn7_2w": {
+  "L": {
+   "end_s": 469.42626278142956,
+   "checks": {
+    "robot_gap": 0.21627892406662738,
+    "robot_gap_t": 458.70000000000005,
+    "car_gap_w": 0.034773960864332355,
+    "car_gap_w_t": 117.7,
+    "car_gap_w_part": "finger",
+    "car_gap_n": 0.233284079628628,
+    "car_gap_n_t": 192.20000000000002,
+    "wall_gap": 0.6620531987093966,
+    "wall_gap_t": 0.0,
+    "wall_gap_part": "gripper_arm",
+    "board_car": 0.21750013399124138,
+    "board_car_t": 15.200000000000001,
+    "tray_gap": 0.005002158953208921,
+    "tray_gap_t": 55.900000000000006,
+    "tray_gap_part": "n_socket",
+    "fence_n": 0.0,
+    "fence_worst": 0.0,
+    "nut_self": 0.2065662355425552,
+    "robot_gap_parts": "link2/n_link2",
+    "car_gap_n_part": "n_link5"
+   },
+   "margin_w_deg": 5.519804001761202,
+   "margin_n_deg": 9.338751248932576
+  }
+ },
+ "avante_cn7_4w": {
+  "L": {
+   "end_s": 820.8697017688187,
+   "checks": {
+    "robot_gap": 0.21631532078065926,
+    "robot_gap_t": 810.5,
+    "car_gap_w": 0.03395626331225814,
+    "car_gap_w_t": 277.7,
+    "car_gap_w_part": "finger",
+    "car_gap_n": 0.15800061153560083,
+    "car_gap_n_t": 713.4000000000001,
+    "wall_gap": 0.6620531987093966,
+    "wall_gap_t": 0.0,
+    "wall_gap_part": "gripper_arm",
+    "board_car": 0.21750013399124138,
+    "board_car_t": 15.200000000000001,
+    "tray_gap": 0.005001756096657914,
+    "tray_gap_t": 199.8,
+    "tray_gap_part": "n_socket",
+    "fence_n": 0.0,
+    "fence_worst": 0.0,
+    "nut_self": 0.2065662355425552,
+    "robot_gap_parts": "link2/n_link2",
+    "car_gap_n_part": "n_link5"
+   },
+   "margin_w_deg": 5.519804001761202,
+   "margin_n_deg": 9.338751248932564
+  }
+ },
+ "k5_dl3_2w": {
+  "L": {
+   "end_s": 466.6955084172681,
+   "checks": {
+    "robot_gap": 0.2162696331384961,
+    "robot_gap_t": 456.0,
+    "car_gap_w": 0.043192712668644766,
+    "car_gap_w_t": 329.3,
+    "car_gap_w_part": "finger",
+    "car_gap_n": 0.1957721156284157,
+    "car_gap_n_t": 186.10000000000002,
+    "wall_gap": 0.6620531987093966,
+    "wall_gap_t": 0.0,
+    "wall_gap_part": "gripper_arm",
+    "board_car": 0.20000009107589714,
+    "board_car_t": 15.600000000000001,
+    "tray_gap": 0.005002286899490269,
+    "tray_gap_t": 64.60000000000001,
+    "tray_gap_part": "n_socket",
+    "fence_n": 0.0,
+    "fence_worst": 0.0,
+    "nut_self": 0.2065662355425552,
+    "robot_gap_parts": "link2/n_link2",
+    "car_gap_n_part": "n_link5"
+   },
+   "margin_w_deg": 5.519804001761173,
+   "margin_n_deg": 8.958545063694068
+  }
+ },
+ "k5_dl3_4w": {
+  "L": {
+   "end_s": 817.7275177124591,
+   "checks": {
+    "robot_gap": 0.21627431416207918,
+    "robot_gap_t": 807.4000000000001,
+    "car_gap_w": 0.033856319128811464,
+    "car_gap_w_t": 273.6,
+    "car_gap_w_part": "finger",
+    "car_gap_n": 0.14274041780597113,
+    "car_gap_n_t": 797.1,
+    "wall_gap": 0.6620531987093966,
+    "wall_gap_t": 0.0,
+    "wall_gap_part": "gripper_arm",
+    "board_car": 0.20000009107589714,
+    "board_car_t": 15.600000000000001,
+    "tray_gap": 0.0049999955670475965,
+    "tray_gap_t": 504.6,
+    "tray_gap_part": "n_socket",
+    "fence_n": 0.0,
+    "fence_worst": 0.0,
+    "nut_self": 0.2065662355425552,
+    "robot_gap_parts": "link2/n_link2",
+    "car_gap_n_part": "n_link5"
+   },
+   "margin_w_deg": 5.519804001761173,
+   "margin_n_deg": 8.958545063694068
+  }
+ },
+ "grandeur_gn7_2w": {
+  "L": {
+   "end_s": 465.6008484220409,
+   "checks": {
+    "robot_gap": 0.2162680326236542,
+    "robot_gap_t": 454.90000000000003,
+    "car_gap_w": 0.03412330405989083,
+    "car_gap_w_t": 328.90000000000003,
+    "car_gap_w_part": "finger",
+    "car_gap_n": 0.14018187189833797,
+    "car_gap_n_t": 94.80000000000001,
+    "wall_gap": 0.6620531987093966,
+    "wall_gap_t": 0.0,
+    "wall_gap_part": "gripper_arm",
+    "board_car": 0.1900001006126403,
+    "board_car_t": 14.700000000000001,
+    "tray_gap": 0.005001720664750062,
+    "tray_gap_t": 88.0,
+    "tray_gap_part": "n_socket",
+    "fence_n": 0.0,
+    "fence_worst": 0.0,
+    "nut_self": 0.2065662355425552,
+    "robot_gap_parts": "link2/n_link2",
+    "car_gap_n_part": "n_link5"
+   },
+   "margin_w_deg": 5.519804001761202,
+   "margin_n_deg": 8.826671871404583
+  }
+ },
+ "grandeur_gn7_4w": {
+  "L": {
+   "end_s": 816.8939349153748,
+   "checks": {
+    "robot_gap": 0.21627561090245392,
+    "robot_gap_t": 806.6,
+    "car_gap_w": 0.03412331805954679,
+    "car_gap_w_t": 118.9,
+    "car_gap_w_part": "finger",
+    "car_gap_n": 0.12883192540915453,
+    "car_gap_n_t": 173.8,
+    "wall_gap": 0.6620531987093966,
+    "wall_gap_t": 0.0,
+    "wall_gap_part": "gripper_arm",
+    "board_car": 0.1900001006126403,
+    "board_car_t": 14.700000000000001,
+    "tray_gap": 0.00500155102851256,
+    "tray_gap_t": 224.0,
+    "tray_gap_part": "n_socket",
+    "fence_n": 0.0,
+    "fence_worst": 0.0,
+    "nut_self": 0.2065662355425552,
+    "robot_gap_parts": "link2/n_link2",
+    "car_gap_n_part": "n_link5"
+   },
+   "margin_w_deg": 5.519804001761202,
+   "margin_n_deg": 8.826671871404583
+  }
+ },
+ "k9_rj_2w": {
+  "L": {
+   "end_s": 467.73963836827943,
+   "checks": {
+    "robot_gap": 0.21629726746164665,
+    "robot_gap_t": 457.0,
+    "car_gap_w": 0.03389216741310933,
+    "car_gap_w_t": 331.0,
+    "car_gap_w_part": "finger",
+    "car_gap_n": 0.1671218694907841,
+    "car_gap_n_t": 438.40000000000003,
+    "wall_gap": 0.6620531987093966,
+    "wall_gap_t": 0.0,
+    "wall_gap_part": "gripper_arm",
+    "board_car": 0.17250011730194084,
+    "board_car_t": 14.100000000000001,
+    "tray_gap": 0.005001697948295122,
+    "tray_gap_t": 44.0,
+    "tray_gap_part": "n_socket",
+    "fence_n": 0.0,
+    "fence_worst": 0.0,
+    "nut_self": 0.2065662355425552,
+    "robot_gap_parts": "link2/n_link2",
+    "car_gap_n_part": "n_link5"
+   },
+   "margin_w_deg": 5.519804001761173,
+   "margin_n_deg": 8.922005441074635
+  }
+ },
+ "k9_rj_4w": {
+  "L": {
+   "end_s": 818.4376117344141,
+   "checks": {
+    "robot_gap": 0.21632240395884636,
+    "robot_gap_t": 808.2,
+    "car_gap_w": 0.03389281639857151,
+    "car_gap_w_t": 119.60000000000001,
+    "car_gap_w_part": "finger",
+    "car_gap_n": 0.11485033563958086,
+    "car_gap_n_t": 244.9,
+    "wall_gap": 0.6620531987093966,
+    "wall_gap_t": 0.0,
+    "wall_gap_part": "gripper_arm",
+    "board_car": 0.17250011730194084,
+    "board_car_t": 14.100000000000001,
+    "tray_gap": 0.005001697948295122,
+    "tray_gap_t": 44.0,
+    "tray_gap_part": "n_socket",
+    "fence_n": 0.0,
+    "fence_worst": 0.0,
+    "nut_self": 0.2065662355425552,
+    "robot_gap_parts": "link2/n_link2",
+    "car_gap_n_part": "n_link5"
+   },
+   "margin_w_deg": 5.519804001761173,
+   "margin_n_deg": 8.922005441074635
+  }
+ }
+}
