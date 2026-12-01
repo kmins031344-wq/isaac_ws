@@ -19,7 +19,7 @@ import math
 
 import numpy as np
 
-import vision_v10 as VZ
+import vision_v12 as VZ
 
 W_, H_ = 1280, 800
 

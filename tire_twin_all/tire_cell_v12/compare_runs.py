@@ -6,7 +6,7 @@ Isaac Sim 실행 기록 2개 이상 비교 (RANSAC 적용 전 / 후, 또는 비�
   python3 compare_runs.py --latest 2                  # 가장 최근 실행 2개
 
 각 실행 폴더에서 읽는 것: summary.json (vision_fit, vision_control, depth_noise, car_offset, fails, seat_checks ...),
-vision.csv (촬영별 오차), events.csv (정렬 결과·비전 보정량·정지·재개), v10_log.csv 또는 log.csv (시간별 휠 위치·추종 오차)
+vision.csv (촬영별 오차), events.csv (정렬 결과·비전 보정량·정지·재개), v12_log.csv (시간별 휠 위치·추종 오차. 예전 기록은 v10_log.csv / log.csv)
 
 정지 구분: 장착 확인 실패·집게 여유 부족처럼 셀이 '작업자 확인' 으로 멈춘 시각을 찾는다. 그 뒤에 작업자가 재생해서 진행된 값은
 '정지 후 재개분' 으로 따로 표시한다 (실제 셀이라면 일어나지 않는 동작이므로 비교의 결론에는 쓰지 않음).
@@ -32,8 +32,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 INK, INK2, GRID, SURF = "#0b0b0b", "#52514e", "#e6e5e0", "#fcfcfb"
 SLOTS = ["#2a78d6", "#eb6834", "#1baf7a"]           # 범주 순서 고정: 파랑, 주황, 청록
-SHOTS = ["look_nuts", "look_wheel", "look_hub", "look_changer", "look_bal", "look_seat", "look_tighten"]
-SHOT_KO = {"look_nuts": "너트 풀기 전", "look_wheel": "휠 잡기 전", "look_hub": "허브 (휠 뺀 뒤)", "look_changer": "탈착기 위",
+SHOTS = ["look_nuts", "look_wheel", "look_hub", "look_in", "look_changer", "look_bal", "look_seat", "look_tighten"]   # look_in: v12 반입 컨베이어 / look_changer·look_bal: v10 기록
+SHOT_KO = {"look_nuts": "너트 풀기 전", "look_wheel": "휠 잡기 전", "look_hub": "허브 (휠 뺀 뒤)", "look_in": "반입 컨베이어 위", "look_changer": "탈착기 위",
            "look_bal": "밸런서 위", "look_seat": "장착 확인", "look_tighten": "조이기 직전"}
 VISION_HDR = ["t", "car", "corner", "shot", "ok", "center_radial_mm", "center_axial_mm", "tilt_deg", "rim_r_err_mm", "nut_mean_mm", "nut_max_mm", "n_blobs", "why"]
 AFTER = "정지 후 재개분"
@@ -113,7 +113,7 @@ def load_run(d):
         if base not in shots or (ros != (base == "look_seat")):
             shots[base] = r
     ev = read_csv(os.path.join(d, "events.csv"))
-    log = read_csv(os.path.join(d, "v10_log.csv")) or read_csv(os.path.join(d, "log.csv"))
+    log = read_csv(os.path.join(d, "v12_log.csv")) or read_csv(os.path.join(d, "v10_log.csv")) or read_csv(os.path.join(d, "log.csv"))
     if "vision_control" not in s:                              # 예전 기록: 비전 보정(vision_ik) 기록이 하나도 없으면 보정을 끈 실행
         s["vision_control"] = any(e.get("event") == "vision_ik" for e in ev)
     t_stop, t_res, stop_kind = find_stop(s, ev)
@@ -138,8 +138,9 @@ PAT = {
 }
 STEP_KO = {"nut_engage": "너트 풀기", "grip": "휠 잡기", "studs_off": "휠 빼기", "bal_on": "밸런서 끼우기", "studs_on": "휠 끼우기 시작",
            "seated": "휠 장착 완료", "nut_seat": "너트 조이기", "clamp_on": "체결 완료"}
-GRIP_KO = ["휠 잡기 (차)", "휠 잡기 (탈착기)", "휠 잡기 (밸런서)"]
-ORDER = [("너트 풀기", "소켓 축 어긋남"), ("휠 잡기 (차)", "그리퍼 축 어긋남"), ("휠 빼기", "스터드 축 어긋남"), ("휠 잡기 (탈착기)", "그리퍼 축 어긋남"),
+GRIP_KO = ["휠 잡기 (차)", "휠 잡기 (탈착기)", "휠 잡기 (밸런서)"]          # v10 공정: 차 -> 탈착기 -> 밸런서
+GRIP_KO_V12 = ["휠 잡기 (차)", "휠 잡기 (반입 컨베이어)"]                 # v12 공정: 차 -> 반입 컨베이어
+ORDER = [("너트 풀기", "소켓 축 어긋남"), ("휠 잡기 (차)", "그리퍼 축 어긋남"), ("휠 빼기", "스터드 축 어긋남"), ("휠 잡기 (반입 컨베이어)", "그리퍼 축 어긋남"), ("휠 잡기 (탈착기)", "그리퍼 축 어긋남"),
          ("밸런서 끼우기", "밸런서 축 어긋남"), ("밸런서 끼우기", "밸런서 기울기"), ("휠 잡기 (밸런서)", "그리퍼 축 어긋남"),
          ("휠 끼우기 시작", "허브 축 어긋남"), ("휠 끼우기 시작", "허브 기울기"), ("휠 장착 완료", "허브 축 어긋남"), ("휠 장착 완료", "허브 기울기"),
          ("휠 장착 완료", "허브 면까지"), ("너트 조이기", "너트 자리까지"), ("체결 완료", "조인 뒤 허브 면 쪽 이동")]
@@ -151,6 +152,7 @@ def order_key(k):
 
 def align_rows(run):
     out, ng = [], 0
+    grips = GRIP_KO_V12 if any(e.get("event") in ("look_in", "cv_out") for e in run["events"]) else GRIP_KO
     for e in run["events"]:
         k = e.get("event")
         if k not in PAT or e.get("side") not in ("L", None, ""):
@@ -160,7 +162,7 @@ def align_rows(run):
             continue
         step = STEP_KO[k]
         if k == "grip":
-            step = GRIP_KO[min(ng, 2)]
+            step = grips[min(ng, len(grips) - 1)]
             ng += 1
         t = fnum(e["t"])
         for name, v in zip(PAT[k][1], m.groups()):
@@ -387,7 +389,7 @@ def plots(out, runs):
             if _wide(vv):
                 _symlog(axs[3], "y", 1.0)
         else:
-            axs[3].set_title("실행 간 차이: 비교할 다른 실행에 휠 위치 기록(v10_log.csv / log.csv)이 없음", loc="left", fontsize=10)
+            axs[3].set_title("실행 간 차이: 비교할 다른 실행에 휠 위치 기록(v12_log.csv)이 없음", loc="left", fontsize=10)
         fig.suptitle("휠(왼쪽 앞) 움직임: 처음 위치 기준 x / y / z (월드), 0.5 s 간격 · 점선 = 셀 정지 시각", color=INK, fontsize=12, fontweight="bold", x=0.01, ha="left")
         fig.tight_layout()
         save(fig, "figD_휠움직임_xyz.png")
