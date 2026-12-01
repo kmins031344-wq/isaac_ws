@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-v12 배치와 차량 기하. 차량 값은 전부 차량 USD(../tire_cell_v7_integrated/cars/*.usda)의 프림 변환(TF)에서 읽는다.
+v12 배치와 차량 기하. 차량 값은 전부 차량 USD(assets/cars/*.usda, 예전 v7)의 프림 변환(TF)에서 읽는다.
 
 좌표
   월드  : 차 중심선 x = CX, 차 앞바퀴 허브 y = 0, 차 앞쪽 = +y, 뒤쪽 벽 y = -7.1, 위 = +z
@@ -16,7 +16,7 @@ import numpy as np
 from pxr import Usd, UsdGeom, UsdPhysics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V7 = os.path.normpath(os.path.join(HERE, "..", "tire_cell_v7_integrated"))
+V7 = os.path.join(HERE, "assets")          # 12/01: v7·v8 에서 쓰던 차량·로봇·카메라 에셋과 공용 모듈을 assets/ 로 통합
 CARS = ["avante_cn7", "k5_dl3", "grandeur_gn7", "k9_rj"]
 CAR_LABEL = {"avante_cn7": "Hyundai Avante CN7", "k5_dl3": "Kia K5 DL3", "grandeur_gn7": "Hyundai Grandeur GN7", "k9_rj": "Kia K9 RJ"}
 

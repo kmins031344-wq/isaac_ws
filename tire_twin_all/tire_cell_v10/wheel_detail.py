@@ -19,7 +19,7 @@ import os
 from pxr import Gf, UsdGeom
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V7 = os.path.normpath(os.path.join(HERE, "..", "tire_cell_v7_integrated"))
+V7 = os.path.normpath(os.path.join(HERE, "..", "tire_cell_v12", "assets"))   # 12/01: v7 폴더를 v12/assets 로 통합
 LOOKS = "/World/Looks"
 OLD_VISUALS = ("tire", "rim_barrel", "pad_inner", "pad_outer") + tuple("pad_web_%d" % i for i in range(5)) + tuple("lug_seat_%d" % i for i in range(5))
 # 너트 포켓 (승용 알로이 휠): 너트는 휠 중앙 면보다 안쪽에 앉음

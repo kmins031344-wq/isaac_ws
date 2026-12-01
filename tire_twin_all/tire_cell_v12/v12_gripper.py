@@ -13,7 +13,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V7 = os.path.normpath(os.path.join(HERE, "..", "tire_cell_v7_integrated"))
+V7 = os.path.join(HERE, "assets")          # 12/01: v7·v8 에서 쓰던 차량·로봇·카메라 에셋과 공용 모듈을 assets/ 로 통합
 _argv = sys.argv
 sys.argv = [sys.argv[0], HERE]
 sys.path.insert(0, V7)
