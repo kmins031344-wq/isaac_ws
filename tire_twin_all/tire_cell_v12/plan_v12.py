@@ -31,7 +31,7 @@ HZ = 60
 R_TOOL_X = np.array([[0, 0, -1], [-1, 0, 0], [0, 1, 0]], dtype=float)     # 그리퍼 축이 +x(차 쪽)를 봄
 R_TOOL_DOWN = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]], dtype=float)   # 그리퍼 축이 아래를 봄
 GRIPPER_XF = Gf.Matrix4d(-2.028159260536455e-7, -1, 0, 0, -1, 2.028159260536455e-7, 0, 0, 0, 0, -1, 0, 0.14999979734420776, 0, 2.794999599456787, 1)
-V8 = os.path.normpath(os.path.join(HERE, "..", "tire_cell_v8_dummy"))
+V8 = os.path.join(HERE, "assets")          # 12/01: 통합 (예전 ../tire_cell_v8_dummy)
 
 
 def smooth(u):

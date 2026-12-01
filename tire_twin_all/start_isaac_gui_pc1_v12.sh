@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PC1 (Isaac Sim): 창을 띄워 Script Editor 에서 시연 재생 / 물리 실행을 할 때.  사용법:  bash start_isaac_gui_pc1_v12.sh
-# (Script Editor 에 붙여 넣을 코드는 README_PC1.md 참고)
+# (Script Editor 에 붙여 넣을 코드는 저장소 README.md 5절 참고)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 for d in "$ISAACSIM_PATH" "$HOME/isaacsim" "$HOME/isaac-sim" "$HOME/IsaacSim" "/isaac-sim" "/opt/isaacsim"; do
   if [ -n "$d" ] && [ -x "$d/isaac-sim.sh" ]; then ISAAC="$d"; break; fi

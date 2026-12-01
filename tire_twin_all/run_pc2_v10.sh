@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# PC2 (비전): ROS 2 비전 노드 실행.  사용법:  bash run_pc2.sh [--show]
+# PC2 (비전): ROS 2 비전 노드 실행.  사용법:  bash run_pc2_v10.sh [--show]
 #   --show : OpenCV 창에 검출 결과 표시
-# ROS 도메인 번호는 PC1 과 같아야 함 (기본 136):  ROS_DOMAIN_ID=번호 bash run_pc2.sh
+# ROS 도메인 번호는 PC1 과 같아야 함 (기본 136):  ROS_DOMAIN_ID=번호 bash run_pc2_v10.sh
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DISTRO=${ROS_DISTRO:-jazzy}
 if [ ! -f "/opt/ros/$DISTRO/setup.bash" ]; then

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# PC1 (Isaac Sim): 창을 띄워 Script Editor 에서 시연 재생 / 물리 실행을 할 때.  사용법:  bash start_isaac_gui_pc1.sh
+# PC1 (Isaac Sim): 창을 띄워 Script Editor 에서 시연 재생 / 물리 실행을 할 때.  사용법:  bash start_isaac_gui_pc1_v10.sh
 # (Script Editor 에 붙여 넣을 코드는 README_PC1.md 참고)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 for d in "$ISAACSIM_PATH" "$HOME/isaacsim" "$HOME/isaac-sim" "$HOME/IsaacSim" "/isaac-sim" "/opt/isaacsim"; do
   if [ -n "$d" ] && [ -x "$d/isaac-sim.sh" ]; then ISAAC="$d"; break; fi
 done
 if [ -z "$ISAAC" ]; then
-  echo "Isaac Sim 의 isaac-sim.sh 를 찾지 못했습니다.  ISAACSIM_PATH=/경로/isaacsim bash start_isaac_gui_pc1.sh"
+  echo "Isaac Sim 의 isaac-sim.sh 를 찾지 못했습니다.  ISAACSIM_PATH=/경로/isaacsim bash start_isaac_gui_pc1_v10.sh"
   exit 1
 fi
 unset AMENT_PREFIX_PATH COLCON_PREFIX_PATH PYTHONPATH CMAKE_PREFIX_PATH

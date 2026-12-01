@@ -2,7 +2,7 @@
 """
 tire_cell_v10 - 물리 씬 (차량 4종 무작위, 앞바퀴 2개 / 휠 4개)
 
-  - 차량: ../tire_cell_v7_integrated/cars/*.usda (차체·서스펜션·허브·스터드·휠·너트 체결 관절이 들어 있는 물리 차량)를
+  - 차량: ../tire_cell_v12/assets/cars/*.usda (예전 v7) (차체·서스펜션·허브·스터드·휠·너트 체결 관절이 들어 있는 물리 차량)를
           /World/Car 의 변형(variant) 4개로 넣음. 리프트 패드(정적 충돌체) 위에 차체 잭 포인트가 얹힘.
   - 휠 로봇: Kawasaki RS080N (v7 에셋 그대로) + 4조 그리퍼 (v7 구조, 조 행정·채널 폭만 4종 타이어에 맞춤) + 주행축
   - 너트 로봇: Kawasaki RS013N + Atlas Copco QST50-150 (스핀들 회전 관절: 380 r/min, 최대 150 N·m) + RealSense D455 + 주행축,
@@ -29,7 +29,7 @@ import v10_layout as L  # noqa: E402
 
 b2, ck = P.b2, P.ck
 OUT = os.path.join(HERE, "tire_cell_v10.usdc")
-V7R, V8R = "../tire_cell_v7_integrated", "../tire_cell_v8_dummy"
+V7R, V8R = "../tire_cell_v12/assets", "../tire_cell_v12/assets"     # 12/01: v7·v8 를 v12/assets 로 통합
 LOOKS = "/World/Looks"
 PHYS = {"hz": 120, "carriage_w": 150.0, "carriage_n": 60.0, "tool_mass": 8.0, "spindle_mass": 0.4, "nut_mass": 0.06,
         "rs080n_max_torque": [4000.0, 5500.0, 2500.0, 500.0, 500.0, 300.0],
