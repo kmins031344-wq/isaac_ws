@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+v12 비전 ROS 2 노드: 아이작심이 보낸 D455 컬러·깊이·camera_info·카메라 자세를 받아 OpenCV 로 휠과 너트를 찾고 결과를 돌려준다.
+
+실행 (아이작심과 다른 터미널, ROS 2 가 source 된 상태):
+  python3 ~/isaac_ws/tire_twin_all/tire_cell_v12/vision_node.py          # 창 없이
+  python3 ~/isaac_ws/tire_twin_all/tire_cell_v12/vision_node.py --show   # OpenCV 창에 검출 결과 표시
+
+받는 토픽 (<cam> = gripper | nutrunner):
+  /v10/<cam>/color/image_raw, /v10/<cam>/depth/image_rect_raw, /v10/<cam>/color/camera_info, /v10/<cam>/camera_pose, /v10/vision/request
+내는 토픽:
+  /v10/vision/result (std_msgs/String, JSON)     /v10/<cam>/wheel_pose (PoseStamped, world: 위치 = 휠 중앙 면 중심, z축 = 휠 바깥 방향)
+  /v10/<cam>/nuts (PoseArray, world)             /v10/<cam>/debug_image (rgb8: 노란 원 = 림, 빨간 원 = 너트)  -> rqt_image_view 로도 볼 수 있음
+"""
+import json
+import os
+import sys
+import time
+
+import cv2
+import numpy as np
+import rclpy
+from geometry_msgs.msg import Pose, PoseArray, PoseStamped
+from rclpy.node import Node
+from sensor_msgs.msg import CameraInfo, Image
+from std_msgs.msg import String
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vision_v12 as VZ  # noqa: E402
+
+CAMS = ("gripper", "nutrunner")
+PCD_R_DRAW = 0.05715          # 허브만 보일 때는 림 대신 PCD 원을 그림
+
+
+def _js(v):
+    """numpy 값이 섞인 결과를 JSON 으로 보낼 수 있게 바꿈"""
+    if isinstance(v, dict):
+        return {str(k): _js(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_js(x) for x in v]
+    if isinstance(v, np.ndarray):
+        return v.tolist()
+    if isinstance(v, (np.floating, np.integer, np.bool_)):
+        return v.item()
+    return v
+
+
+def quat_to_R(x, y, z, w):
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def R_to_quat(R):
+    w = np.sqrt(max(0.0, 1 + R[0, 0] + R[1, 1] + R[2, 2])) / 2
+    if w > 1e-6:
+        return ((R[2, 1] - R[1, 2]) / (4 * w), (R[0, 2] - R[2, 0]) / (4 * w), (R[1, 0] - R[0, 1]) / (4 * w), w)
+    x = np.sqrt(max(0.0, 1 + R[0, 0] - R[1, 1] - R[2, 2])) / 2
+    y = np.sqrt(max(0.0, 1 - R[0, 0] + R[1, 1] - R[2, 2])) / 2
+    z = np.sqrt(max(0.0, 1 - R[0, 0] - R[1, 1] + R[2, 2])) / 2
+    return (x, y, z, 0.0)
+
+
+class VisionNode(Node):
+    def __init__(self, show=False):
+        super().__init__("v12_vision")
+        self.show = show
+        self.buf = {}                       # (cam, sec, nanosec) -> dict(rgb, depth, K, T)
+        self._vz_mtime = os.path.getmtime(VZ.__file__)
+        self.reqs = {}                      # (cam, sec, nanosec) -> request dict
+        self.pub_res = self.create_publisher(String, "/v10/vision/result", 10)
+        # v12: 살아 있음 신호 (0.5 초마다). PC1 은 이 신호가 끊기면 셀 전체를 멈춤 (PC2 없이는 동작 안 함)
+        self.pub_hb = self.create_publisher(String, "/v10/vision/heartbeat", 5)
+        self._hb_n = 0
+        self.create_timer(0.5, self.heartbeat)
+        self.pub = {}
+        for cam in CAMS:
+            self.pub[cam] = (self.create_publisher(PoseStamped, "/v10/%s/wheel_pose" % cam, 5), self.create_publisher(PoseArray, "/v10/%s/nuts" % cam, 5),
+                             self.create_publisher(Image, "/v10/%s/debug_image" % cam, 5))
+            self.create_subscription(Image, "/v10/%s/color/image_raw" % cam, lambda m, c=cam: self.on(c, "rgb", m), 5)
+            self.create_subscription(Image, "/v10/%s/depth/image_rect_raw" % cam, lambda m, c=cam: self.on(c, "depth", m), 5)
+            self.create_subscription(CameraInfo, "/v10/%s/color/camera_info" % cam, lambda m, c=cam: self.on(c, "K", m), 5)
+            self.create_subscription(PoseStamped, "/v10/%s/camera_pose" % cam, lambda m, c=cam: self.on(c, "T", m), 5)
+        self.create_subscription(String, "/v10/vision/request", self.on_req, 10)
+        # 실시간 보기: 640x400 컬러 + 깊이 스트림마다 검출해서 초록색으로 그린 그림을 /v10/<cam>/stream/annotated 로 냄
+        self.live = {}
+        self.pub_live = {}
+        for cam in CAMS:
+            self.pub_live[cam] = self.create_publisher(Image, "/v10/%s/stream/annotated" % cam, 2)
+            self.create_subscription(Image, "/v10/%s/stream/image_raw" % cam, lambda m, c=cam: self.on_live(c, "rgb", m), 2)
+            self.create_subscription(Image, "/v10/%s/stream/depth" % cam, lambda m, c=cam: self.on_live(c, "depth", m), 2)
+        self.get_logger().info("v12_vision ready (OpenCV %s)%s. Waiting for shots from Isaac Sim ..." % (cv2.__version__, ", window on" if show else ""))
+
+    def heartbeat(self):
+        self._hb_n += 1
+        m = String()
+        m.data = json.dumps({"node": "v12_vision", "n": self._hb_n, "wall": time.time()})
+        self.pub_hb.publish(m)
+
+    def on_req(self, m):
+        r = json.loads(m.data)
+        self.reqs[(r["cam"], r["sec"], r["nanosec"])] = r
+        self.try_run((r["cam"], r["sec"], r["nanosec"]))
+
+    def on(self, cam, what, m):
+        key = (cam, m.header.stamp.sec, m.header.stamp.nanosec)
+        b = self.buf.setdefault(key, {})
+        if what == "rgb":
+            b["rgb"] = np.frombuffer(bytes(m.data), np.uint8).reshape(m.height, m.width, 3)
+        elif what == "depth":
+            b["depth"] = np.frombuffer(bytes(m.data), np.float32).reshape(m.height, m.width).astype(np.float64)
+        elif what == "K":
+            b["K"] = np.array(m.k, float).reshape(3, 3)
+        else:
+            T = np.eye(4)
+            o, p = m.pose.orientation, m.pose.position
+            T[:3, :3] = quat_to_R(o.x, o.y, o.z, o.w)
+            T[:3, 3] = [p.x, p.y, p.z]
+            b["T"] = T
+        self.try_run(key)
+        for k in [k for k in self.buf if k[1] < key[1] - 30]:           # 오래된 것 정리
+            self.buf.pop(k, None)
+
+    def on_live(self, cam, what, m):
+        st = (m.header.stamp.sec, m.header.stamp.nanosec)
+        slot = self.live.setdefault(cam, {})
+        if slot.get("stamp") != st:
+            slot.clear()
+            slot["stamp"] = st
+        if what == "rgb":
+            slot["rgb"] = np.frombuffer(bytes(m.data), np.uint8).reshape(m.height, m.width, 3)
+        else:
+            slot["depth"] = np.frombuffer(bytes(m.data), np.float32).reshape(m.height, m.width).astype(np.float64)
+        if "rgb" not in slot or "depth" not in slot:
+            return
+        rgb, dep = slot.pop("rgb"), slot.pop("depth")
+        if time.time() - getattr(self, "_live_last", 0.0) < 0.25:      # 촬영 요청(로봇 제어용)이 밀리지 않게 실시간 그림은 초당 3~4장까지만
+            return
+        h, w = dep.shape
+        K = VZ.intrinsics(w, h)
+        t0 = time.time()
+        det, what_ = {"ok": False}, "-"
+        try:
+            det = VZ.detect_wheel(rgb, dep, K)
+            what_ = "wheel"
+            if not (det.get("ok") and det.get("nuts") is not None):
+                d2 = VZ.detect_hub(rgb, dep, K)
+                if d2.get("ok"):
+                    det, what_ = d2, "hub studs"
+        except Exception:  # noqa: BLE001
+            det = {"ok": False}
+        im = rgb.copy()
+        G = (0, 255, 0)
+        if det.get("ok"):
+            e1, e2 = VZ.plane_basis(det["normal"])
+            a = np.linspace(0, 2 * np.pi, 120)
+            if det.get("rim_r"):
+                C = det["center_rim"][None] + det["rim_r"] * (np.cos(a)[:, None] * e1 + np.sin(a)[:, None] * e2)
+                cv2.polylines(im, [VZ.project(C, K).astype(np.int32)], True, G, 2)
+            if det.get("nuts") is not None:
+                for u, v in VZ.project(det["nuts"], K):
+                    cv2.circle(im, (int(u), int(v)), 6, G, 2)
+                u, v = VZ.project(det["center"], K)[0]
+                cv2.drawMarker(im, (int(u), int(v)), G, cv2.MARKER_CROSS, 16, 2)
+        clr_txt = None
+        if cam == "gripper" and det.get("ok") and det.get("rim_r") and what_ == "wheel":     # 집게 자리와 타이어-차체 거리
+            try:
+                tc = VZ.draw_clearance(im, dep, K, det, getattr(self, "jaw_th", (45.0, 135.0, 225.0, 315.0)), getattr(self, "jaw_need", VZ.JAW_NEED), scale=0.6)
+                clr_txt = tc.get("text") if tc.get("ok") else None
+            except Exception:  # noqa: BLE001
+                pass
+        ms = 1000 * (time.time() - t0)
+        txt = "%s: %s" % (cam, ("%s, %s, %.2f m" % (what_, "nuts 5" if det.get("nuts") is not None else "rim only", float(det["center"][2]))) if det.get("ok") else "nothing found")
+        cv2.rectangle(im, (0, 0), (w, 22), (0, 0, 0), -1)
+        cv2.putText(im, txt + "  (%.0f ms)" % ms, (6, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5, G if det.get("ok") else (200, 200, 200), 1)
+        if clr_txt:
+            cv2.rectangle(im, (0, h - 22), (w, h), (0, 0, 0), -1)
+            cv2.putText(im, clr_txt, (6, h - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.45, G if "OK" in clr_txt else (255, 60, 60), 1)
+        out = Image()
+        out.header = m.header
+        out.height, out.width, out.encoding, out.is_bigendian, out.step = h, w, "rgb8", 0, 3 * w
+        out.data = im.tobytes()
+        self.pub_live[cam].publish(out)
+        self._live_last = time.time()
+        if self.show:
+            cv2.imshow("v12 live: %s" % cam, cv2.cvtColor(im, cv2.COLOR_RGB2BGR))
+            cv2.waitKey(1)
+
+    def try_run(self, key):
+        b = self.buf.get(key, {})
+        if not all(k in b for k in ("rgb", "depth", "K", "T")) or key not in self.reqs or b.get("done"):
+            return
+        b["done"] = True
+        cam, req = key[0], self.reqs.pop(key)
+        try:                                                             # vision_v12.py 가 바뀌었으면 다시 읽음 (노드를 껐다 켤 필요 없음)
+            mt = os.path.getmtime(VZ.__file__)
+            if mt != getattr(self, "_vz_mtime", mt):
+                import importlib
+                importlib.reload(VZ)
+                self.get_logger().info("vision_v12.py reloaded")
+            self._vz_mtime = mt
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().warn("reload failed: %r" % e)
+        t0 = time.time()
+        VZ.set_fit(req.get("fit", "ransac"))                         # PC1 이 정한 맞춤 방식 (ransac | ls: RANSAC 적용 전 비교용)
+        try:
+            det = VZ.detect_hub(b["rgb"], b["depth"], b["K"]) if req.get("kind") == "look_hub" else VZ.detect_wheel(b["rgb"], b["depth"], b["K"])
+        except Exception as e:  # noqa: BLE001
+            det = {"ok": False, "why": "exception: %r" % e}
+        T = b["T"]
+        res = {"id": req.get("id"), "cam": cam, "kind": req.get("kind"), "car": req.get("car"), "corner": req.get("corner"), "sec": key[1], "nanosec": key[2], "ok": bool(det.get("ok")), "why": det.get("why")}
+        if det.get("ok"):
+            n_w = T[:3, :3] @ det["normal"]
+            c_w = VZ.to_world(T, det["center"])[0]
+            res.update({"center": c_w.tolist(), "axis_out": n_w.tolist(), "rim_r": float(det["rim_r"]) if det.get("rim_r") else None, "rim_inch": float(VZ.rim_inch(det["rim_r"])) if det.get("rim_r") else None, "n_blobs": int(det.get("n_blobs", 0)),
+                        "nuts": None if det.get("nuts") is None else VZ.to_world(T, det["nuts"]).tolist(), "angle": det.get("angle"),
+                        "center_rim": VZ.to_world(T, det["center_rim"])[0].tolist() if det.get("center_rim") is not None else None})
+            try:
+                tc = VZ.tire_and_clearance(b["depth"], b["K"], det)
+                if tc.get("ok"):
+                    res.update({"tire_r": tc["tire_r"], "clearance": tc["clearance"], "profile": [float(x) for x in tc["profile"]]})
+            except Exception:  # noqa: BLE001
+                pass
+            try:                                                         # v12: 차량 스캔 거름용 (PC1 은 더 이상 직접 검출하지 않음)
+                res.update({"rim_inlier": _js(det.get("rim_inlier")), "pcd_res": _js(det.get("pcd_res")), "u": float(VZ.project(det["center"], b["K"])[0][0])})
+            except Exception:  # noqa: BLE001
+                pass
+        if req.get("kind") == "look_seat":                               # v12: 장착 확인(스터드 끝 깊이)도 PC2 가 계산
+            try:
+                res["seat"] = _js(VZ.seat_check(b["depth"], b["K"], det))
+            except Exception as e:  # noqa: BLE001
+                res["seat"] = {"ok": False, "why": "seat check exception on PC2: %r" % e}
+        res["ms"] = round(1000 * (time.time() - t0), 1)
+        res["fit"] = VZ.FIT                                              # 실제로 쓴 맞춤 방식 (PC1 기록에 남음)
+        out = String()
+        out.data = json.dumps(res)
+        self.pub_res.publish(out)
+        self.get_logger().info("%s %s %s: %s  (%.0f ms)" % (cam, req.get("car"), req.get("corner"), "centre (%.4f, %.4f, %.4f) m, rim %.1f in, nuts %s" % (
+            *res["center"], (res["rim_inch"] or 0.0), "5" if res.get("nuts") else "not found") if res["ok"] else "FAILED: %s" % res["why"], res["ms"]))
+        # 보기용 그림과 자세 토픽
+        im = b["rgb"].copy()
+        pw, pn, pdbg = self.pub[cam]
+        if det.get("ok"):
+            e1, e2 = VZ.plane_basis(det["normal"])
+            a = np.linspace(0, 2 * np.pi, 200)
+            C = det["center_rim"][None] + (det["rim_r"] or PCD_R_DRAW) * (np.cos(a)[:, None] * e1 + np.sin(a)[:, None] * e2)
+            cv2.polylines(im, [VZ.project(C, b["K"]).astype(np.int32)], True, (255, 255, 0), 2)
+            if det.get("nuts") is not None:
+                for u, v in VZ.project(det["nuts"], b["K"]):
+                    cv2.circle(im, (int(u), int(v)), 9, (255, 0, 0), 2)
+            u, v = VZ.project(det["center"], b["K"])[0]
+            cv2.drawMarker(im, (int(u), int(v)), (255, 0, 0), cv2.MARKER_CROSS, 26, 2)
+            z = n_w / np.linalg.norm(n_w)
+            x = np.cross([0, 0, 1.0], z)
+            x /= np.linalg.norm(x)
+            Rw = np.c_[x, np.cross(z, x), z]
+            ps = PoseStamped()
+            ps.header.stamp.sec, ps.header.stamp.nanosec, ps.header.frame_id = key[1], key[2], "world"
+            ps.pose.position.x, ps.pose.position.y, ps.pose.position.z = [float(v) for v in c_w]
+            ps.pose.orientation.x, ps.pose.orientation.y, ps.pose.orientation.z, ps.pose.orientation.w = [float(v) for v in R_to_quat(Rw)]
+            pw.publish(ps)
+            if res.get("nuts"):
+                pa = PoseArray()
+                pa.header = ps.header
+                for p in res["nuts"]:
+                    q = Pose()
+                    q.position.x, q.position.y, q.position.z = [float(v) for v in p]
+                    q.orientation = ps.pose.orientation
+                    pa.poses.append(q)
+                pn.publish(pa)
+        if req.get("jaw_th"):
+            self.jaw_th, self.jaw_need = tuple(float(x) for x in req["jaw_th"]), float(req.get("jaw_need", VZ.JAW_NEED))
+        if cam == "gripper" and req.get("kind") == "look_wheel" and det.get("ok") and det.get("rim_r"):
+            try:
+                tc = VZ.draw_clearance(im, b["depth"], b["K"], det, getattr(self, "jaw_th", (45.0, 135.0, 225.0, 315.0)), getattr(self, "jaw_need", VZ.JAW_NEED))
+                if tc.get("ok"):
+                    cv2.rectangle(im, (0, im.shape[0] - 40), (im.shape[1], im.shape[0]), (0, 0, 0), -1)
+                    cv2.putText(im, tc["text"], (10, im.shape[0] - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0) if tc["fits"] else (255, 60, 60), 2)
+                    self.get_logger().info("clearance %s %s: %s | by jaw [mm]: %s" % (req.get("car"), req.get("corner"), tc["text"], {k: round(1000 * v) for k, v in tc["jaw"].items()}))
+            except Exception as ex:  # noqa: BLE001
+                self.get_logger().warn("clearance drawing skipped: %s" % ex)
+        cv2.rectangle(im, (0, 0), (im.shape[1], 40), (0, 0, 0), -1)
+        cv2.putText(im, "%s %s %s: %s" % (cam, req.get("car"), req.get("corner"), ("rim %.1f in, nuts %s, %.0f ms" % ((res["rim_inch"] or 0.0), "5" if res.get("nuts") else "-", res["ms"])) if res["ok"] else "FAILED"),
+                    (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+        dbg = Image()
+        dbg.header.stamp.sec, dbg.header.stamp.nanosec, dbg.header.frame_id = key[1], key[2], "%s_color_optical_frame" % cam
+        dbg.height, dbg.width, dbg.encoding, dbg.is_bigendian, dbg.step = im.shape[0], im.shape[1], "rgb8", 0, 3 * im.shape[1]
+        dbg.data = im.tobytes()
+        pdbg.publish(dbg)
+        if self.show:
+            cv2.imshow("v12 vision: %s" % cam, cv2.cvtColor(im, cv2.COLOR_RGB2BGR))
+            cv2.waitKey(1)
+
+
+def main():
+    show = "--show" in sys.argv
+    rclpy.init()
+    node = VisionNode(show)
+    try:
+        while rclpy.ok():
+            rclpy.spin_once(node, timeout_sec=0.05)
+            if show:
+                cv2.waitKey(1)
+    except KeyboardInterrupt:
+        pass
+    node.destroy_node()
+    if rclpy.ok():
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
