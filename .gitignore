@@ -12,9 +12,9 @@ __pycache__/
 *.pth
 Collected_*/
 
-# v10 실행할 때마다 생기는 것 (실행 기록·촬영 원본·비교 결과)
-tire_twin_all/tire_cell_v10/runs/
-tire_twin_all/tire_cell_v10/logs/
-tire_twin_all/tire_cell_v10/results/
-tire_twin_all/tire_cell_v10/v10_*.csv
-tire_twin_all/tire_cell_v10/v10_summary.json
+# v10 / v11 / v12 실행할 때마다 생기는 것 (실행 기록·촬영 원본·비교 결과)
+tire_twin_all/tire_cell_v1*/runs/
+tire_twin_all/tire_cell_v1*/logs/
+tire_twin_all/tire_cell_v1*/results/
+tire_twin_all/tire_cell_v1*/v1*_*.csv
+tire_twin_all/tire_cell_v1*/v1*_summary.json
