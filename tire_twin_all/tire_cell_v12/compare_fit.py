@@ -12,13 +12,13 @@ RANSAC 적용 전/후 비교 (Isaac Sim 없이 실행).
               -> 비전 결과가 로봇 목표를 얼마나 흔드는지
 
 사진
-  실제 촬영본 : logs/vision/*.npz (PC1 에서 v10 을 돌리면 촬영마다 저장됨: run_<차>_<바퀴>_<촬영>.npz)
+  실제 촬영본 : logs/vision/*.npz (PC1 에서 v12 를 돌리면 촬영마다 저장됨: run_<차>_<바퀴>_<촬영>.npz)
   합성 장면   : synth_scenes.py (이상치 0~3 단계). 촬영본이 없으면 자동으로 이것만 씀
 
 실행
   python3 compare_fit.py                          # 촬영본(있으면) + 합성 장면, 깊이 잡음 0/1/2 배, 장면마다 8번
   python3 compare_fit.py --synthetic-only --trials 4
-  python3 compare_fit.py --shots ~/isaac_ws2/tire_twin_all/tire_cell_v10/logs/vision --no-synthetic
+  python3 compare_fit.py --shots ~/isaac_ws/tire_twin_all/tire_cell_v12/logs/vision --no-synthetic
 결과: results/fit_compare_<시각>/ 에 trials.csv, targets.csv, summary.csv, summary.md, fig1~fig6 PNG
 """
 import argparse
@@ -40,7 +40,7 @@ import numpy as np  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import vision_v10 as VZ  # noqa: E402
+import vision_v12 as VZ  # noqa: E402
 
 MODES = ("ls", "ransac")
 LABEL = {"ls": "적용 전 (최소제곱)", "ransac": "적용 후 (RANSAC)"}

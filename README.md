@@ -55,11 +55,14 @@ git clone https://github.com/kmins031344-wq/isaac_ws.git ~/isaac_ws
 │   ├─ ros_bridge_v12.py        PC1 쪽 ROS 2 송수신
 │   ├─ vision_node.py           PC2 비전 노드 (ROS 2)
 │   ├─ vision_v12.py            PC2 검출 알고리즘
+│   ├─ compare_runs.py          실행 기록 2개 이상 비교 (11절)
+│   ├─ compare_fit.py           저장된 촬영 사진으로 맞춤 방식 비교 (11절, synth_scenes.py 사용)
 │   ├─ tire_cell_v12.usdc       셀 씬 (만들어 둔 것)
 │   ├─ plans/                   동작 계획 (만들어 둔 것)
 │   ├─ assets/                  차량 4종, 로봇 2종, D455 카메라 USD 와 공용 모듈
-│   └─ runs/                    실행 기록 (실행하면 생김, 저장소에는 없음)
-└─ tire_cell_v10/, *_v10.sh     이전 버전 (비전 알고리즘 RANSAC / 최소제곱 비교용)
+│   ├─ runs/                    실행 기록 (실행하면 생김, 저장소에는 없음)
+│   ├─ logs/vision/             촬영 원본 (실행하면 생김, 저장소에는 없음)
+│   └─ results/                 비교 결과 (비교 도구가 만듦, 저장소에는 없음)
 ```
 
 씬(`tire_cell_v12.usdc`)과 계획(`plans/`)이 들어 있으므로 받은 그대로 실행할 수 있습니다. PC2 는 `vision_node.py` 와 `vision_v12.py` 두 파일만 씁니다.
@@ -240,9 +243,71 @@ cd ~/isaac_ws/tire_twin_all/tire_cell_v12 && U=$(ls -d ~/isaacsim/extscache/omni
 |---|---|
 | PC1 에 `PC2 vision node not running (no heartbeat ...)` 가 계속 나옴 | PC2 노드가 켜져 있는지, 같은 네트워크·`ROS_DOMAIN_ID` 인지, 방화벽. 시작 직후 한 번 나오고 곧 진행되는 것은 정상 |
 | PC1 이 `waiting for PC2 vision reply` 에서 멈춤 | PC2 터미널에 오류가 있는지 |
-| PC1 이 장착 확인에서 `PC2 node sent no seat check` 로 정지 | PC2 에서 v12 가 아닌 노드(`run_pc2_v10.sh`)를 켰음 → `run_pc2_v12.sh` 로 |
+| PC1 이 장착 확인에서 `PC2 node sent no seat check` 로 정지 | PC2 에서 이 저장소의 `vision_node.py` 가 아닌 예전 노드를 켰음 → `run_pc2_v12.sh` 로 |
 | `Isaac Sim 의 python.sh 를 찾지 못했습니다` | `ISAACSIM_PATH=/Isaac/설치/경로 bash run_pc1_v12.sh ...` |
 | `ROS 2 Jazzy 를 찾지 못했습니다` (PC2) | `/opt/ros/jazzy` 에 ROS 2 Jazzy 설치 |
 | PC2 에서 `cv2` / `numpy` 없음 | `sudo apt install python3-opencv python3-numpy` |
 
 ROS 2 토픽 이름이 `/v10/...` 으로 시작하는 것은 정상입니다 (이전 버전 노드와 호환하려고 그대로 둠).
+
+---
+
+## 11. 비전 맞춤 방식 비교 (최소제곱 / RANSAC)
+
+비전 노드는 카메라 깊이 영상에서 고른 후보 점들에 평면(휠 면·허브 면)과 원(림·스터드 배치원)을 맞춥니다. 맞추는 방식은 두 가지입니다.
+
+| 방식 | 옵션 | 하는 일 |
+|---|---|---|
+| 최소제곱 | `--fit ls` | 후보 점 **전부**에 한 번 맞춤. 반사광·경계의 튀는 점·다른 물체 같은 이상치가 섞이면 결과가 끌려감 |
+| RANSAC (기본) | `--fit ransac` | 점 몇 개로 후보 모양을 여러 번 만들어, 가장 많은 점이 들어맞는 것을 고른 뒤 그 점들로만 다시 맞춤. 이상치를 걸러 냄 |
+
+### ① Isaac 실행으로 비교 (로봇이 실제로 움직인 결과)
+
+같은 차로 맞춤 방식만 바꿔 두 번 실행합니다 (PC2 노드는 PC1 이 보낸 방식을 그대로 따름).
+
+```bash
+cd ~/isaac_ws/tire_twin_all && bash run_pc1_v12.sh --car grandeur_gn7 --fit ls
+```
+```bash
+cd ~/isaac_ws/tire_twin_all && bash run_pc1_v12.sh --car grandeur_gn7 --fit ransac --exit
+```
+
+- `--car` 는 꼭 같은 차로 (기본값 `random` 이면 실행마다 차가 바뀜).
+- 최소제곱 실행은 허브 촬영이 크게 틀려 휠을 제대로 끼우지 못하고, **장착 확인에서 셀이 멈출 수 있습니다** (`stopped for the operator`). 이때 Isaac 창의 Stop(■)을 누르면 그때까지의 기록이 `runs/` 에 저장됩니다. 그래서 최소제곱 실행에는 `--headless --exit` 를 붙이지 않습니다 (셀이 멈춘 채 끝나지 않음).
+- 실제 D455 처럼 깊이 잡음을 넣으려면 두 실행 모두에 `--depth-noise 1`.
+- 기준선이 필요하면 세 번째로 `--no-vision` (비전 보정 없이 계획 좌표 그대로).
+
+비교 표와 그래프 만들기 (Isaac 필요 없음, `python3-numpy python3-matplotlib` 필요):
+
+```bash
+cd ~/isaac_ws/tire_twin_all/tire_cell_v12 && python3 compare_runs.py --latest 2
+```
+
+실행 폴더를 직접 지정하려면 `python3 compare_runs.py runs/<최소제곱 실행> runs/<RANSAC 실행>`. 결과는 `results/run_compare_<시각>/`:
+
+| 파일 | 내용 |
+|---|---|
+| `summary.md`, `align.csv` | 실행 조건, 실패·보호 정지 수, 촬영별 비전 오차, 단계별 정렬 결과 표 |
+| `figA_촬영별_비전오차.png` | 촬영마다 정답 대비 비전 오차 |
+| `figB_정렬결과_mm.png`, `figB2_정렬결과_기울기.png` | 물리 시뮬레이션이 잰 단계별 실제 어긋남 (작업 순서대로) |
+| `figC_비전보정량.png` | 촬영마다 로봇 목표를 얼마나 옮겼나 |
+| `figD_휠움직임_xyz.png` | 시간에 따른 휠 위치와 실행 간 차이 |
+| `figE_추종오차.png` | 로봇 관절 추종 오차 분포 |
+
+예 (그랜저 GN7, 깊이 잡음 없음):
+
+| 항목 | 최소제곱 | RANSAC |
+|---|---|---|
+| 허브 촬영 오차 (중심 / 기울기) | 149 mm / 52.7° | 0.38 mm / 0.00° |
+| 휠 끼우기 시작 · 허브 축 어긋남 | 423 mm (장착 실패, 셀 정지) | 2.2 mm |
+| 실패 / 보호 정지 / 예정 밖 접촉 | 2 / 200 / 5 | 0 / 0 / 0 |
+
+### ② 촬영 사진만으로 비교 (Isaac 필요 없음)
+
+```bash
+cd ~/isaac_ws/tire_twin_all/tire_cell_v12 && python3 compare_fit.py
+```
+
+- `logs/vision/*.npz` (PC1 에서 실행할 때 촬영마다 저장되는 원본 + 정답)와, 이상치를 단계별로 넣은 합성 장면에 두 방식을 똑같이 적용해 비교합니다. 촬영 원본이 없으면 합성 장면만 씁니다 (`--synthetic-only`, `--no-synthetic` 으로 고를 수 있음).
+- 결과: `results/fit_compare_<시각>/` 에 `summary.md`(표), `fig1`~`fig6`(정렬 과정, 잔차 분포, 로봇 목표 x/y/z 산포, 성공률·기울기 오차, 처리 시간)
+- 필요: `python3-numpy python3-opencv python3-matplotlib`
