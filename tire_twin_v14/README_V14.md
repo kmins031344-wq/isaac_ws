@@ -28,7 +28,7 @@
      (`--headless --exit` 를 붙이면 창 없이 돌고 끝나면 종료)
 4. 결과: `tire_cell_v14/runs/<날짜시각>_<차종>/` (summary.json, events.csv, contacts.csv, photos, replay.npz)
 
-- 차종: `avante_cn7`, `k5_dl3`, `grandeur_gn7`, `k9_rj` (전부 5×114.3, M12×1.5) / 바퀴: `--wheels 2` (같은 쪽 앞+뒤) 또는 `4`
+- 차종: `avante_cn7`, `k5_dl3`, `grandeur_gn7`, `k9_rj` (전부 5×114.3, M12×1.5) / 바퀴: `--wheels 2` (왼쪽 앞바퀴 1개) 또는 `4` (왼쪽 앞·뒤 2개)
 - Isaac Sim 이 `~/isaacsim` 이 아니면 `ISAACSIM_PATH=/경로 bash ...`
 - ROS 도메인은 PC1·PC2 같아야 함 (기본 136, `ROS_DOMAIN_ID=번호 bash ...`)
 - `~/isaacsim-mcp-server` 가 있으면 시작 스크립트가 Claude 용 MCP 확장을 같이 켭니다 (없으면 그냥 실행)

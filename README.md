@@ -6,7 +6,7 @@ NVIDIA Isaac Sim 위에서 **로봇 2대가 자동차 타이어(휠)를 떼어 �
 - 시뮬레이터: NVIDIA Isaac Sim 5.1 (PhysX 물리, 내장 ROS 2 Jazzy 브리지)
 - 로봇: 휠 로봇 Kawasaki RS080N + 4조 휠 그리퍼, 너트 로봇 Kawasaki RS013N + 5축 너트 헤드
 - 대상 차량: 현대 아반떼 CN7, 기아 K5 DL3, 현대 그랜저 GN7, 기아 K9 RJ (모두 5홀, PCD 114.3 mm, M12×1.5 너트)
-- 비전: OpenCV + 깊이 영상 기하 처리 (RANSAC 평면·원 맞춤, 학습 모델 없음)
+- 비전: OpenCV + 깊이 영상 기하 처리 (RANSAC 평면·원 맞춤, 학습 모델 없음). 선택: YOLO 인식 + 같은 기하 계산 (`run_pc2_v14.sh --yolo`, [비교 결과](tire_twin_v14/docs/OpenCV_vs_YOLO_실측비교표.pdf))
 
 > 차량, 휠, 그리퍼, 너트 헤드는 공개 제원을 바탕으로 만든 **치수 기반 모델**이며 제조사 원본 CAD가 아닙니다.
 
@@ -109,6 +109,8 @@ bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --show
 ```
 - `--show`: 창 하나(2×2)에 실시간 카메라 영상과 마지막 인식 결과를 보여 줍니다. 빼면 창 없이 동작합니다.
 - 창 크기는 `--scale 0.6`처럼 조절합니다(기본 0.75).
+- **YOLO 인식으로 실행**: `bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --yolo --show`
+  휠·허브의 위치를 YOLO가 찾고, 3D 위치 계산은 기존 방식 그대로 씁니다. PC2에 `~/yolo_env`(torch, ultralytics)와 학습된 모델 `best.pt`가 있어야 합니다. 설치·학습·비교 방법은 [`tire_twin_v14/tire_cell_v14/yolo/README_YOLO.md`](tire_twin_v14/tire_cell_v14/yolo/README_YOLO.md)를 보세요.
 
 ### 4-3. PC1: 셀 실행 (둘 중 하나)
 

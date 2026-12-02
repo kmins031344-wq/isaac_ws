@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>OpenCV vs YOLO 비교</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1b1f24; --sub:#5b6470; --line:#dfe3e8; --soft:#f5f7f9; --cv:#257de0; --ya:#f47230; --yb:#00b894; --good:#0a8f20; --bad:#c62f30; }
+  * { box-sizing: border-box; }
+  body { font-family: "Noto Sans CJK KR", "Noto Sans KR", "NanumGothic", sans-serif; color: var(--ink); font-size: 10.4pt; line-height: 1.55; margin: 0; background:#fff; }
+  h1 { font-size: 22pt; margin: 0 0 4px; letter-spacing: -0.5px; }
+  h2 { font-size: 14pt; margin: 0 0 10px; padding-bottom: 5px; border-bottom: 2px solid var(--ink); }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; }
+  p { margin: 0 0 8px; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .meta { color: var(--sub); font-size: 9.5pt; margin-bottom: 18px; }
+  .lead { font-size: 11.5pt; background: var(--soft); border-left: 4px solid var(--ink); padding: 10px 14px; margin: 0 0 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 16px; }
+  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .tile .k { color: var(--sub); font-size: 9pt; }
+  .tile .v { font-size: 16pt; white-space: nowrap; font-weight: 700; line-height: 1.2; margin: 2px 0; }
+  .tile .d { font-size: 9pt; color: var(--sub); }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.6pt; }
+  th, td { border-bottom: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 700; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px; vertical-align: 0; }
+  .cv { background: var(--cv); } .ya { background: var(--ya); } .yb { background: var(--yb); }
+  .best { font-weight: 700; color: var(--good); }
+  .worst { font-weight: 700; color: var(--bad); }
+  .note { font-size: 9pt; color: var(--sub); }
+  .box { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 8px 0 12px; }
+  .box.warn { border-color: #e7b24a; background: #fffaf0; }
+  ul { margin: 4px 0 8px 18px; padding: 0; } li { margin: 2px 0; }
+  img { width: 100%; display: block; border-radius: 4px; }
+  img.ex { width: 86%; margin: 0 auto; }
+  .excap { margin: 3px 0 8px; }
+  h3.exh { margin: 8px 0 4px; }
+  .cap { font-size: 9pt; color: var(--sub); margin: 4px 0 14px; }
+  .flow { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 6px 0 12px; }
+  .flow div { border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+  .flow b { display:inline-block; min-width: 128px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+</style>
+</head>
+<body>
+
+<!-- 1. 요약 -->
+<section class="page">
+  <h1>휠·너트 인식: OpenCV vs YOLO 비교</h1>
+  <div class="meta">타이어 교체 디지털 트윈 V14 · 2026-12-02 · 그랜저 GN7 왼쪽 앞바퀴, Isaac Sim 시뮬레이션 사진 기준</div>
+
+  <div class="lead">
+    <b>한 줄 결론</b> — 휠의 너트 자리는 <b>YOLO만 쓴 방식(A안)</b>이, 휠을 뺀 허브의 스터드는 <b>YOLO+기하 방식(B안)</b>이 가장 좋았습니다.
+    두 방식 모두 현재 V14(OpenCV)보다 빠르고, OpenCV가 놓치는 <b>어두운 조명·큰 깊이 잡음</b> 상황을 더 잘 버텼습니다.
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="k">속도 (휠 사진 한 장)</div><div class="v">542 → 16 ms</div><div class="d">OpenCV → YOLO(A안), 약 30배 빠름</div></div>
+    <div class="tile"><div class="k">정밀도 (휠 너트 위치 오차)</div><div class="v">0.82 → 0.32 mm</div><div class="d">OpenCV → YOLO(A안), 기본 조건 중앙값</div></div>
+    <div class="tile"><div class="k">어두운 조명 (휠 정확 성공률)</div><div class="v">83 → 100 %</div><div class="d">OpenCV → YOLO(A안)</div></div>
+  </div>
+
+  <h3>방식별 한눈에 보기</h3>
+  <table>
+    <tr><th style="width:22%">방식</th><th>좋은 점</th><th>약한 점</th></tr>
+    <tr><td><span class="dot cv"></span><b>OpenCV</b><br><span class="note">현재 V14</span></td>
+        <td>학습 데이터가 필요 없음. 허브 스터드에서 정밀 (0.67 mm)</td>
+        <td>어두우면 휠을 놓침 (정확 83%). 깊이 잡음이 크면 허브에서 엉뚱한 원을 잡음 (정확 67%, 최악 58 mm 오차). 가장 느림</td></tr>
+    <tr><td><span class="dot ya"></span><b>YOLO만</b><br><span class="note">A안</span></td>
+        <td><b>가장 빠름</b> (16~23 ms). 휠 정밀도 최고 (0.32 mm). 어두움·깊이 잡음에 강함</td>
+        <td>허브 정밀도는 OpenCV보다 낮음 (1.0 mm). 스터드가 가려지면 가끔 크게 틀림 (가림 조건 정확 90%)</td></tr>
+    <tr><td><span class="dot yb"></span><b>YOLO+기하</b><br><span class="note">B안</span></td>
+        <td><b>허브에서 가장 정밀</b> (0.65 mm, 최악 1.2 mm). OpenCV보다 허브 3배·휠 1.8배 빠름</td>
+        <td>계산은 OpenCV 그대로라 OpenCV의 약점(어두움, 큰 깊이 잡음)도 그대로</td></tr>
+  </table>
+
+  <h3>추천</h3>
+  <ul>
+    <li><b>휠 사진(너트 풀기·조이기 전)</b>: YOLO만(A안) — 가장 빠르고 정확함</li>
+    <li><b>허브 사진(휠 뺀 뒤)</b>: YOLO+기하(B안) — 정밀도 최고. 깊이 잡음이 큰 환경이면 A안을 예비로</li>
+    <li>단, 아래 <b>한계</b>(같은 휠 하나로 학습·시험)를 확인하기 전에는 현재 OpenCV를 바로 대체하지 말고 <b>병행</b>을 권장</li>
+  </ul>
+
+  <div class="box warn"><b>읽을 때 주의</b> — 그랜저 GN7의 한 가지 휠 디자인으로 학습하고 같은 디자인으로 시험했습니다. YOLO에 유리한 조건이라, 다른 차종·휠에서는 결과가 달라질 수 있습니다. (6쪽)</div>
+</section>
+
+<!-- 2. 무엇을 비교했나 -->
+<section class="page">
+  <h2>1. 무엇을 비교했나</h2>
+  <p>로봇이 너트를 풀고 조이려면 카메라 사진 한 장(D455 컬러+깊이)으로 <b>휠 중심, 휠 축 방향, 너트 5개 위치</b>를 mm 단위로 알아야 합니다. 같은 사진·같은 정답으로 세 가지 방법을 비교했습니다.</p>
+
+  <div class="flow">
+    <div><span class="dot cv"></span><b>OpenCV (현재 V14)</b> 원 모양 찾기(허프 변환) → 깊이 점으로 휠 면 맞춤(RANSAC) → 깊이가 파인 곳 = 너트 자리 → 114.3 mm 원 맞춤. 학습 없음</div>
+    <div><span class="dot ya"></span><b>YOLO만 (A안)</b> YOLO가 휠·너트 자리를 박스로 찾음 → 박스 둘레 깊이로 면 맞춤 → 박스 중심 = 너트 위치 → 114.3 mm 원 맞춤</div>
+    <div><span class="dot yb"></span><b>YOLO+기하 (B안)</b> YOLO가 휠(허브) 위치만 찾음 → 그 부분만 잘라서 OpenCV 방법을 그대로 실행</div>
+  </div>
+  <p class="note">YOLO는 2D 사진에서 "어디에 무엇이 있는지"만 알려 주므로, mm 단위 3D 위치는 세 방식 모두 깊이 계산으로 구합니다. 차이는 <b>무엇을 찾는 데 YOLO를 쓰느냐</b>입니다.</p>
+
+  <h3>데이터</h3>
+  <table>
+    <tr><th>항목</th><th>내용</th></tr>
+    <tr><td>사진</td><td>Isaac Sim에서 그랜저 GN7 왼쪽 앞바퀴를 무작위 위치(거리 0.45~1.1 m, 0~25° 비스듬히)·조명·가림 물체로 찍은 <b>800장</b> (휠 400 + 휠 뺀 허브 400)</td></tr>
+    <tr><td>정답</td><td>시뮬레이션이 알고 있는 실제 3D 위치 → 사진 위로 투영해 YOLO 라벨을 자동으로 만듦 (손 라벨링 없음)</td></tr>
+    <tr><td>나눔</td><td>학습 574 / 검증 120 / <b>시험 106장</b> (휠 48, 허브 58). 시험 사진은 학습에 한 번도 안 씀</td></tr>
+    <tr><td>YOLO</td><td>YOLO11s, 입력 1280 화소, 150 에폭 + 50 에폭 추가 학습 (RTX 5080 약 1시간). 찾는 것 4가지: 휠, 너트 자리, 허브, 스터드</td></tr>
+  </table>
+
+  <h3>시험 조건 (같은 사진에 똑같이 적용)</h3>
+  <table>
+    <tr><th style="width:24%">조건</th><th>내용</th></tr>
+    <tr><td>기본</td><td>원본 사진</td></tr>
+    <tr><td>깊이 잡음 ×1 / ×3</td><td>D455 깊이 센서 잡음 흉내 (1 m 거리에서 2 mm / 6 mm)</td></tr>
+    <tr><td>어두움 / 밝음</td><td>사진 밝기 ×0.45 / ×1.6 (조명이 어둡거나 반사가 심한 경우)</td></tr>
+    <tr><td>가림</td><td>너트 하나 앞에 공구 같은 물체 (8 cm 앞)</td></tr>
+  </table>
+
+  <h3>"정확 성공"의 기준</h3>
+  <p>너트 5개를 모두 찾았고, <b>가장 많이 틀린 너트의 오차가 3 mm 미만</b>이며, <b>휠 축 기울기 오차가 2° 미만</b>인 경우.</p>
+</section>
+
+<!-- 3. 결과: 성공률 -->
+<section class="page">
+  <h2>2. 결과 ① 얼마나 잘 찾나 (정확 성공률)</h2>
+  <img src="chart_success.png" alt="조건별 정확 성공률">
+  <div class="cap">조건별 정확 성공률. 휠 48장, 허브 58장 기준.</div>
+
+  <div class="two">
+    <div>
+      <h3>휠 (너트 자리)</h3>
+      <table>
+        <tr><th>조건</th><th class="n"><span class="dot cv"></span>OpenCV</th><th class="n"><span class="dot ya"></span>A안</th><th class="n"><span class="dot yb"></span>B안</th></tr>
+        <tr><td>기본</td><td class="n">95.8%</td><td class="n best">100%</td><td class="n">95.8%</td></tr>
+        <tr><td>깊이 잡음 ×3</td><td class="n">95.8%</td><td class="n best">100%</td><td class="n">95.8%</td></tr>
+        <tr><td>어두움</td><td class="n worst">83.3%</td><td class="n best">100%</td><td class="n worst">79.2%</td></tr>
+        <tr><td>밝음</td><td class="n">95.8%</td><td class="n best">100%</td><td class="n">95.8%</td></tr>
+        <tr><td>가림</td><td class="n">93.8%</td><td class="n">93.8%</td><td class="n">93.8%</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>허브 (스터드)</h3>
+      <table>
+        <tr><th>조건</th><th class="n"><span class="dot cv"></span>OpenCV</th><th class="n"><span class="dot ya"></span>A안</th><th class="n"><span class="dot yb"></span>B안</th></tr>
+        <tr><td>기본</td><td class="n">96.6%</td><td class="n">94.8%</td><td class="n">96.6%</td></tr>
+        <tr><td>깊이 잡음 ×3</td><td class="n worst">67.2%</td><td class="n best">93.1%</td><td class="n worst">67.2%</td></tr>
+        <tr><td>어두움</td><td class="n">96.6%</td><td class="n">94.8%</td><td class="n">96.6%</td></tr>
+        <tr><td>밝음</td><td class="n">96.6%</td><td class="n">94.8%</td><td class="n">96.6%</td></tr>
+        <tr><td>가림</td><td class="n">96.6%</td><td class="n">89.7%</td><td class="n">96.6%</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h3>읽는 법</h3>
+  <ul>
+    <li><b>OpenCV는 밝기에 기대서 림을 찾습니다.</b> 그래서 휠이 어두우면 6장 중 1장꼴로 놓치거나 틀립니다. B안도 같은 계산이라 같이 떨어집니다.</li>
+    <li><b>허브는 깊이가 튀어나온 곳으로 스터드를 찾습니다.</b> 깊이 잡음이 3배가 되면 잡음 덩어리를 스터드로 착각해 3장 중 1장이 실패합니다.</li>
+    <li><b>YOLO는 사진의 모양을 보고 찾으므로</b> 밝기·깊이 잡음에 거의 영향을 받지 않습니다. 대신 스터드가 가려지면 가끔 놓칩니다.</li>
+  </ul>
+</section>
+
+<!-- 4. 결과: 정밀도·속도 -->
+<section class="page">
+  <h2>3. 결과 ② 얼마나 정확하고 빠른가</h2>
+  <img src="chart_prec_speed.png" alt="정밀도와 속도">
+  <div class="cap">기본 조건. 진한 막대 = 휠, 빗금 막대 = 허브. 시간은 노트북 RTX 5080 GPU(YOLO) + CPU(기하 계산) 기준.</div>
+
+  <table>
+    <tr><th>기본 조건</th><th class="n">너트 오차 중앙값</th><th class="n">너트 오차 95%</th><th class="n">중심 오차 중앙값</th><th class="n">처리 시간</th></tr>
+    <tr><td><b>휠</b> <span class="dot cv"></span>OpenCV</td><td class="n">0.82 mm</td><td class="n">1.60 mm</td><td class="n">0.81 mm</td><td class="n">542 ms</td></tr>
+    <tr><td><b>휠</b> <span class="dot ya"></span>A안</td><td class="n best">0.32 mm</td><td class="n best">0.72 mm</td><td class="n best">0.26 mm</td><td class="n best">16 ms</td></tr>
+    <tr><td><b>휠</b> <span class="dot yb"></span>B안</td><td class="n">0.82 mm</td><td class="n">1.59 mm</td><td class="n">0.81 mm</td><td class="n">304 ms</td></tr>
+    <tr><td><b>허브</b> <span class="dot cv"></span>OpenCV</td><td class="n">0.67 mm</td><td class="n">1.63 mm</td><td class="n">0.64 mm</td><td class="n">126 ms</td></tr>
+    <tr><td><b>허브</b> <span class="dot ya"></span>A안</td><td class="n">1.00 mm</td><td class="n">2.15 mm</td><td class="n">0.93 mm</td><td class="n best">23 ms</td></tr>
+    <tr><td><b>허브</b> <span class="dot yb"></span>B안</td><td class="n best">0.65 mm</td><td class="n best">1.18 mm</td><td class="n best">0.62 mm</td><td class="n">43 ms</td></tr>
+  </table>
+  <p class="note">"95%" = 시험 사진 100장 중 95장은 이 값보다 오차가 작다는 뜻 (가끔 나오는 큰 오차를 보는 값).</p>
+
+  <h3>나쁜 조건에서 가장 크게 틀린 경우 (너트 오차 95%)</h3>
+  <table>
+    <tr><th>조건</th><th class="n"><span class="dot cv"></span>OpenCV</th><th class="n"><span class="dot ya"></span>A안</th><th class="n"><span class="dot yb"></span>B안</th></tr>
+    <tr><td>허브, 깊이 잡음 ×3</td><td class="n worst">57.7 mm</td><td class="n best">2.1 mm</td><td class="n worst">63.8 mm</td></tr>
+    <tr><td>허브, 가림</td><td class="n">1.2 mm</td><td class="n worst">13.7 mm</td><td class="n">1.2 mm</td></tr>
+    <tr><td>휠, 어두움</td><td class="n">1.8 mm</td><td class="n best">0.6 mm</td><td class="n">2.3 mm</td></tr>
+  </table>
+  <p>수십 mm 오차는 로봇이 엉뚱한 곳으로 가는 수준입니다. 실제 적용 때는 <b>방식과 상관없이</b> "5개가 114.3 mm 원 위에 잘 맞는지" 같은 <b>자체 확인</b>으로 이런 결과를 걸러야 합니다.</p>
+</section>
+
+<!-- 5. 예시 -->
+<section class="page">
+  <h2>4. 실제 사진 예시</h2>
+  <p class="note">초록 = 정확, 주황 = 찾았지만 오차 3 mm 넘음, 빨간 점 = 정답 위치, FAIL = 못 찾음.</p>
+
+  <h3 class="exh">예시 1. 어두운 휠 — OpenCV 3.6 mm, YOLO(A안) 0.4 mm</h3>
+  <img class="ex" src="case1.jpg" alt="어두운 휠 예시">
+  <div class="cap excap">조명이 어두워 밝기 차이로 림과 포켓을 찾는 OpenCV는 너트 위치가 3.6 mm 어긋났습니다 (정확 기준 3 mm 초과). YOLO는 모양으로 너트 자리를 찾아 0.4 mm.</div>
+
+  <h3 class="exh">예시 2. 깊이 잡음이 큰 허브 — OpenCV 실패, YOLO(A안) 2.0 mm</h3>
+  <img class="ex" src="case2.jpg" alt="깊이 잡음 허브 예시">
+  <div class="cap excap">깊이 잡음 덩어리가 스터드처럼 보여 OpenCV는 114.3 mm 원을 만들지 못했습니다. YOLO는 컬러 사진에서 스터드 5개를 바로 찾았습니다.</div>
+
+  <h3 class="exh">예시 3. 거의 다 가려진 허브 — 세 방식 모두 실패</h3>
+  <img class="ex" src="case3.jpg" alt="가려진 허브 예시">
+  <div class="cap excap">큰 물체(4개)와 공구(1개)가 스터드 5개를 모두 가렸습니다. 어떤 방식도 위치를 정할 수 없고, 세 방식 모두 "못 찾음"으로 답했습니다 (틀린 값을 내지 않음).</div>
+</section>
+
+<!-- 6. 한계와 다음 단계 -->
+<section class="page">
+  <h2>5. 한계와 다음 단계</h2>
+
+  <h3>이번 결과의 한계</h3>
+  <table>
+    <tr><th style="width:30%">한계</th><th>영향</th></tr>
+    <tr><td><b>휠 디자인 하나</b><br><span class="note">그랜저 GN7 18인치, 왼쪽 앞바퀴</span></td><td>YOLO가 이 휠의 생김새를 외운 상태입니다. 처음 보는 휠(스포크 모양·색이 다른 휠)에서는 성능이 떨어질 수 있습니다. <b>가장 중요한 확인 항목</b>입니다.</td></tr>
+    <tr><td><b>시뮬레이션 사진만</b></td><td>실제 D455 사진은 반사·번짐·깊이 구멍이 더 많습니다. 실제 사진에서 다시 확인해야 합니다.</td></tr>
+    <tr><td><b>정답과 같은 기준으로 학습</b></td><td>YOLO 라벨은 정답 위치에서 만들었습니다. 그래서 휠에서 OpenCV의 0.8 mm 오차 중 일부는 "너트 자리를 재는 기준"이 조금 다른 데서 오는 일정한 치우침일 수 있습니다.</td></tr>
+    <tr><td><b>시험 사진 수</b></td><td>휠 48장, 허브 58장입니다. 1장 차이가 2%p라, 1~2%p 차이는 의미 있게 보기 어렵습니다.</td></tr>
+  </table>
+
+  <h3>다음 단계 (추천 순서)</h3>
+  <ol>
+    <li><b>처음 보는 차종 시험</b>: K9·아반떼 등 다른 휠을 조금 찍어 그랜저로만 학습한 YOLO가 버티는지 확인 (반나절)</li>
+    <li><b>여러 차종으로 다시 학습</b>: 1번에서 떨어지면 4차종을 섞어 학습 (수집 30분 + 학습 1시간)</li>
+    <li><b>셀에 병행 적용</b>: PC2 비전 노드에 B안(허브)·A안(휠)을 옵션으로 넣고, OpenCV와 결과가 다르면 기록 → 실제 공정에서 비교</li>
+    <li><b>자체 확인 추가</b>: 114.3 mm 원 맞춤 잔차·너트 개수로 이상한 결과를 거르는 규칙 (방식 공통)</li>
+  </ol>
+
+  <h3>결과 파일</h3>
+  <table>
+    <tr><th>위치</th><th>내용</th></tr>
+    <tr><td><code>yolo/results/final/summary.md</code></td><td>6개 조건 × 3개 방식 전체 표 (휠·허브)</td></tr>
+    <tr><td><code>yolo/results/final/per_shot.csv</code></td><td>사진별 상세 결과</td></tr>
+    <tr><td><code>yolo/results/final/examples/</code></td><td>세 방식 나란히 비교 그림 36장</td></tr>
+    <tr><td><code>yolo/runs/wheel_v2/weights/best.pt</code></td><td>학습된 YOLO 모델</td></tr>
+    <tr><td><code>yolo/README_YOLO.md</code></td><td>수집 → 데이터셋 → 학습 → 평가 다시 돌리는 방법</td></tr>
+  </table>
+</section>
+
+</body>
+</html>
