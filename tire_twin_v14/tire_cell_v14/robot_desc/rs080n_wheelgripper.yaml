@@ -1,0 +1,201 @@
+# The robot description defines the generalized coordinates and how to map those
+# to the underlying URDF dofs.
+
+api_version: 1.0
+
+# Defines the generalized coordinates. Each generalized coordinate is assumed
+# to have an entry in the URDF.
+# Lula will only use these joints to control the robot position.
+cspace:
+    - joint1
+    - joint2
+    - joint3
+    - joint4
+    - joint5
+    - joint6
+default_q: [
+    2.8431,-0.6808,-2.1878,-0.0,-1.6352,-2.8431
+]
+
+acceleration_limits: [
+   10,10,10,10,10,10
+]
+
+jerk_limits: [
+   10000,10000,10000,10000,10000,10000
+]
+
+# Most dimensions of the cspace have a direct corresponding element
+# in the URDF. This list of rules defines how unspecified coordinates
+# should be extracted or how values in the URDF should be overwritten.
+
+cspace_to_urdf_rules:
+    - {name: track_joint, rule: fixed, value: -0.0}
+    - {name: jaw_0_joint, rule: fixed, value: 0.0}
+    - {name: jaw_1_joint, rule: fixed, value: 0.0}
+    - {name: jaw_2_joint, rule: fixed, value: 0.0}
+    - {name: jaw_3_joint, rule: fixed, value: 0.0}
+
+# Lula uses collision spheres to define the robot geometry in order to avoid
+# collisions with external obstacles.  If no spheres are specified, Lula will
+# not be able to avoid obstacles.
+
+collision_spheres:
+  - link6:
+    - "center": [0.0, 0.0, -0.005]
+      "radius": 0.06
+  - base:
+    - "center": [0.0, 0.0, -0.05]
+      "radius": 0.14
+    - "center": [0.0, -0.165, -0.05]
+      "radius": 0.07
+    - "center": [0.134, 0.134, -0.058]
+      "radius": 0.055
+    - "center": [0.205, 0.205, -0.058]
+      "radius": 0.055
+    - "center": [0.276, 0.276, -0.058]
+      "radius": 0.055
+    - "center": [0.346, 0.346, -0.058]
+      "radius": 0.055
+    - "center": [-0.134, 0.134, -0.058]
+      "radius": 0.055
+    - "center": [-0.205, 0.205, -0.058]
+      "radius": 0.055
+    - "center": [-0.276, 0.276, -0.058]
+      "radius": 0.055
+    - "center": [-0.346, 0.346, -0.058]
+      "radius": 0.055
+    - "center": [-0.134, -0.134, -0.058]
+      "radius": 0.055
+    - "center": [-0.205, -0.205, -0.058]
+      "radius": 0.055
+    - "center": [-0.276, -0.276, -0.058]
+      "radius": 0.055
+    - "center": [-0.346, -0.346, -0.058]
+      "radius": 0.055
+    - "center": [0.134, -0.134, -0.058]
+      "radius": 0.055
+    - "center": [0.205, -0.205, -0.058]
+      "radius": 0.055
+    - "center": [0.276, -0.276, -0.058]
+      "radius": 0.055
+    - "center": [0.346, -0.346, -0.058]
+      "radius": 0.055
+  - jaw_0:
+    - "center": [0.0, 0.0, -0.115]
+      "radius": 0.08
+    - "center": [0.01, 0.0, -0.17]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.25]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.33]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.4]
+      "radius": 0.06
+  - jaw_1:
+    - "center": [0.0, 0.0, -0.115]
+      "radius": 0.08
+    - "center": [0.01, 0.0, -0.17]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.25]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.33]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.4]
+      "radius": 0.06
+  - jaw_2:
+    - "center": [0.0, 0.0, -0.115]
+      "radius": 0.08
+    - "center": [0.01, 0.0, -0.17]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.25]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.33]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.4]
+      "radius": 0.06
+  - jaw_3:
+    - "center": [0.0, 0.0, -0.115]
+      "radius": 0.08
+    - "center": [0.01, 0.0, -0.17]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.25]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.33]
+      "radius": 0.06
+    - "center": [0.01, 0.0, -0.4]
+      "radius": 0.06
+  - base_link:
+    - "center": [0.0, 0.138, 0.125]
+      "radius": 0.23231
+    - "center": [0.0, 0.022, 0.125]
+      "radius": 0.24193
+    - "center": [0.0, -0.123, 0.125]
+      "radius": 0.22829
+    - "center": [0.0, -0.251, 0.113]
+      "radius": 0.22442
+  - link1:
+    - "center": [-0.082, 0.174, 0.065]
+      "radius": 0.21028
+    - "center": [0.015, 0.142, 0.005]
+      "radius": 0.29191
+    - "center": [0.043, 0.047, -0.114]
+      "radius": 0.33609
+    - "center": [0.038, 0.014, -0.231]
+      "radius": 0.32859
+    - "center": [0.038, -0.002, -0.296]
+      "radius": 0.30979
+    - "center": [0.073, -0.069, -0.324]
+      "radius": 0.25117
+  - link2:
+    - "center": [0.933, 0.004, -0.209]
+      "radius": 0.18553
+    - "center": [0.79, 0.004, -0.211]
+      "radius": 0.19078
+    - "center": [0.641, -0.004, -0.228]
+      "radius": 0.14622
+    - "center": [0.49, 0.021, -0.204]
+      "radius": 0.13797
+    - "center": [0.345, 0.032, -0.183]
+      "radius": 0.13352
+    - "center": [0.202, 0.015, -0.162]
+      "radius": 0.15526
+    - "center": [0.046, 0.015, -0.177]
+      "radius": 0.20591
+    - "center": [-0.095, 0.017, -0.176]
+      "radius": 0.20341
+  - link3:
+    - "center": [-0.068, 0.035, 0.15]
+      "radius": 0.15831
+    - "center": [-0.028, 0.03, 0.051]
+      "radius": 0.20788
+    - "center": [0.004, 0.029, 0.023]
+      "radius": 0.21683
+    - "center": [0.054, 0.028, -0.005]
+      "radius": 0.20059
+    - "center": [0.143, 0.004, -0.025]
+      "radius": 0.1798
+    - "center": [0.209, 0.0, -0.064]
+      "radius": 0.1375
+  - link5:
+    - "center": [0.117, 0.001, -0.0]
+      "radius": 0.0873
+    - "center": [0.05, 0.0, 0.016]
+      "radius": 0.09473
+    - "center": [-0.028, 0.0, 0.016]
+      "radius": 0.10223
+  - link4:
+    - "center": [0.0, 0.0, 0.07]
+      "radius": 0.14
+    - "center": [0.0, 0.0, 0.197]
+      "radius": 0.14
+    - "center": [0.0, 0.0, 0.323]
+      "radius": 0.14
+    - "center": [0.0, 0.0, 0.45]
+      "radius": 0.14
+    - "center": [0.0, 0.0, 0.577]
+      "radius": 0.14
+    - "center": [0.0, 0.0, 0.703]
+      "radius": 0.14
+    - "center": [0.0, 0.0, 0.83]
+      "radius": 0.14
