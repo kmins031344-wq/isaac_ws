@@ -8,7 +8,7 @@
    (다른 곳에 풀어도 됨. 스크립트는 자기 위치 기준으로 동작)
 2. PC2 (비전 노드) 먼저 — 이 노드가 없으면 셀이 시작하지 않고 기다립니다
    ```bash
-   bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --show
+   bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --show     # 기본 = YOLO 인식 (~/yolo_env, best.pt 필요). 예전 방식은 --opencv
    ```
 3. PC1 (Isaac Sim 5.1) — 둘 중 하나
    - **창 띄워서 보기**
@@ -28,7 +28,7 @@
      (`--headless --exit` 를 붙이면 창 없이 돌고 끝나면 종료)
 4. 결과: `tire_cell_v14/runs/<날짜시각>_<차종>/` (summary.json, events.csv, contacts.csv, photos, replay.npz)
 
-- 차종: `avante_cn7`, `k5_dl3`, `grandeur_gn7`, `k9_rj` (전부 5×114.3, M12×1.5) / 바퀴: `--wheels 2` (같은 쪽 앞+뒤) 또는 `4`
+- 차종: `avante_cn7`, `k5_dl3`, `grandeur_gn7`, `k9_rj` (전부 5×114.3, M12×1.5) / 바퀴: `--wheels 2` (왼쪽 앞바퀴 1개) 또는 `4` (왼쪽 앞·뒤 2개)
 - Isaac Sim 이 `~/isaacsim` 이 아니면 `ISAACSIM_PATH=/경로 bash ...`
 - ROS 도메인은 PC1·PC2 같아야 함 (기본 136, `ROS_DOMAIN_ID=번호 bash ...`)
 - `~/isaacsim-mcp-server` 가 있으면 시작 스크립트가 Claude 용 MCP 확장을 같이 켭니다 (없으면 그냥 실행)

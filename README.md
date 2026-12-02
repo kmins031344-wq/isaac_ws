@@ -6,7 +6,7 @@ NVIDIA Isaac Sim 위에서 **로봇 2대가 자동차 타이어(휠)를 떼어 �
 - 시뮬레이터: NVIDIA Isaac Sim 5.1 (PhysX 물리, 내장 ROS 2 Jazzy 브리지)
 - 로봇: 휠 로봇 Kawasaki RS080N + 4조 휠 그리퍼, 너트 로봇 Kawasaki RS013N + 5축 너트 헤드
 - 대상 차량: 현대 아반떼 CN7, 기아 K5 DL3, 현대 그랜저 GN7, 기아 K9 RJ (모두 5홀, PCD 114.3 mm, M12×1.5 너트)
-- 비전: OpenCV + 깊이 영상 기하 처리 (RANSAC 평면·원 맞춤, 학습 모델 없음)
+- 비전: **YOLO 인식** + 깊이 영상 기하 계산 (RANSAC 평면·원 맞춤). 휠·너트·허브의 위치는 YOLO가 찾고, 3D 위치는 기존 기하 계산으로 구합니다 ([OpenCV 대비 비교 결과](tire_twin_v14/docs/OpenCV_vs_YOLO_실측비교표.pdf)). 예전 OpenCV 인식은 `run_pc2_v14.sh --opencv`
 
 > 차량, 휠, 그리퍼, 너트 헤드는 공개 제원을 바탕으로 만든 **치수 기반 모델**이며 제조사 원본 CAD가 아닙니다.
 
@@ -86,7 +86,9 @@ flowchart LR
   ```bash
   sudo apt install python3-numpy python3-opencv
   ```
-- GPU는 필요 없습니다.
+- **YOLO 환경 (기본 실행에 필요)**: `~/yolo_env` 가상환경에 torch·ultralytics 설치 (방법: [`yolo/README_YOLO.md`](tire_twin_v14/tire_cell_v14/yolo/README_YOLO.md)의 '3. 학습' 설치 부분)
+- **학습된 모델 `best.pt`**: git에 들어 있지 않습니다. GitHub Release에서 받아 `tire_twin_v14/tire_cell_v14/yolo/runs/wheel_v2/weights/best.pt`에 둡니다.
+- GPU 권장 (YOLO 추론이 한 장 약 20 ms. GPU가 없으면 CPU로 돌아 느려집니다). `--opencv`로 돌릴 때는 GPU가 필요 없습니다.
 
 ### 네트워크
 - 두 PC가 같은 네트워크에 있고, ROS 2(DDS)의 멀티캐스트 탐색이 막혀 있지 않아야 합니다.
@@ -109,6 +111,8 @@ bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --show
 ```
 - `--show`: 창 하나(2×2)에 실시간 카메라 영상과 마지막 인식 결과를 보여 줍니다. 빼면 창 없이 동작합니다.
 - 창 크기는 `--scale 0.6`처럼 조절합니다(기본 0.75).
+- 기본은 **YOLO 인식**입니다. 휠·허브의 위치를 YOLO가 찾고, 3D 위치 계산은 기존 방식 그대로 씁니다. PC2에 `~/yolo_env`(torch, ultralytics)와 학습된 모델 `best.pt`가 있어야 합니다(없으면 설치 안내를 보여 주고 멈춤).
+- 예전 OpenCV 인식으로 돌리려면 `--opencv`를 붙입니다. 설치·학습·비교 방법은 [`tire_twin_v14/tire_cell_v14/yolo/README_YOLO.md`](tire_twin_v14/tire_cell_v14/yolo/README_YOLO.md)를 보세요.
 
 ### 4-3. PC1: 셀 실행 (둘 중 하나)
 
@@ -227,7 +231,7 @@ isaac_ws/                               (저장소 루트)
 | --- | --- |
 | `run_pc1_v14.sh` | Isaac Sim 설치 위치를 찾고, ROS 2 환경 변수(Jazzy, `ROS_DOMAIN_ID`)를 설정한 뒤 `run_v14.py`를 Isaac Sim 파이썬으로 실행. 뒤에 붙인 옵션은 `run_v14.py`로 그대로 전달 |
 | `start_isaac_gui_pc1_v14.sh` | 같은 환경 설정으로 Isaac Sim GUI를 ROS 2 브리지를 켠 상태로 띄움. `TIRE_V14_DIR` 환경 변수를 설정해 Script Editor에서 경로를 쓸 수 있게 함 |
-| `run_pc2_v14.sh` | ROS 2 Jazzy를 source하고 `vision_node.py` 실행 |
+| `run_pc2_v14.sh` | ROS 2 Jazzy를 source하고 `vision_node.py` 실행 (기본 YOLO 인식, `--opencv`면 예전 방식) |
 
 > 시스템에 다른 ROS 2 환경이 source되어 있으면 Isaac Sim 내장 ROS 2와 섞여 브리지가 깨지므로, PC1 스크립트는 관련 환경 변수를 비우고 시작합니다.
 
