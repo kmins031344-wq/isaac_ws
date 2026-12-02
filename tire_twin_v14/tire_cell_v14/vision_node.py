@@ -8,6 +8,10 @@ v14 비전 ROS 2 노드: 아이작심이 보낸 D455 컬러·깊이·camera_info
   python3 ~/isaac_ws/tire_twin_v14/tire_cell_v14/vision_node.py --show   # 창 하나(2x2)에 검출 결과 표시
      위: 실시간 스트림 (집게 D455 | 너트러너 D455), 아래: 마지막 촬영 결과 (집게 | 너트러너)
      창 크기 바꾸기: --scale 0.6 (기본 0.75)
+  YOLO 로:  bash run_pc2_v14.sh --yolo [--show]   (= ~/yolo_env/bin/python vision_node.py --detector yolo)
+     휠 촬영 = YOLO 박스 + 최소 기하 (A안), 허브 촬영 = YOLO 영역 + 기존 OpenCV 기하 (B안). 인식은 YOLO, 3D 계산은 기존 그대로.
+     못 찾으면 실패로 보고 (PC1 은 계획 위치로 계속). --fallback 을 주면 그 촬영만 OpenCV 로 다시.
+     차량 스캔은 OpenCV 그대로. 결과 JSON 의 "detector" = 실제로 쓴 방식 (yolo | hybrid | opencv | opencv-fallback)
 
 받는 토픽 (<cam> = gripper | nutrunner):
   /v10/<cam>/color/image_raw, /v10/<cam>/depth/image_rect_raw, /v10/<cam>/color/camera_info, /v10/<cam>/camera_pose, /v10/vision/request
@@ -28,8 +32,14 @@ from rclpy.node import Node
 from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import String
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import vision_v14 as VZ  # noqa: E402
+
+# YOLO 검출 (--detector yolo): 휠 촬영 = YOLO 박스 + 최소 기하 (A안), 허브 촬영 = YOLO 영역 + 기존 OpenCV 기하 (B안).
+# --fallback 이면 YOLO 로 못 찾은 촬영만 OpenCV 로 다시 계산 (opencv-fallback, 기본 끔). 차량 스캔(kind=scan, 640x400 옆모습)은 학습에 없던 시점이라 OpenCV 그대로.
+YOLO_WEIGHTS = os.path.join(HERE, "yolo", "runs", "wheel_v2", "weights", "best.pt")
+YOLO_KINDS = ("look_wheel", "look_nuts", "look_hub", "look_tighten", "look_seat", "look_changer", "look_bal", "look_in")
 
 CAMS = ("gripper", "nutrunner")
 PANEL_W, PANEL_H = 640, 400   # --show 창: 칸 하나 크기 (2x2)
@@ -68,9 +78,13 @@ def R_to_quat(R):
 
 
 class VisionNode(Node):
-    def __init__(self, show=False):
+    def __init__(self, show=False, detector="opencv", weights=YOLO_WEIGHTS, yolo_kinds=YOLO_KINDS, conf=0.25, fallback=False):
         super().__init__("v14_vision")
         self.show = show
+        self.fallback = bool(fallback)      # True = YOLO 가 못 찾으면 그 촬영만 OpenCV 로 다시 (기본 끔: 시험 106장 x 6조건에서 살린 경우 0번)
+        self.detector, self.yolo_kinds, self.yd, self.VY = "opencv", tuple(yolo_kinds), None, None
+        if detector == "yolo":
+            self.load_yolo(weights, conf)
         self.scale = 0.75
         self.panels = {}                    # --show: (live|shot, cam) -> BGR 그림
         self._win = False
@@ -98,7 +112,44 @@ class VisionNode(Node):
             self.pub_live[cam] = self.create_publisher(Image, "/v10/%s/stream/annotated" % cam, 2)
             self.create_subscription(Image, "/v10/%s/stream/image_raw" % cam, lambda m, c=cam: self.on_live(c, "rgb", m), 2)
             self.create_subscription(Image, "/v10/%s/stream/depth" % cam, lambda m, c=cam: self.on_live(c, "depth", m), 2)
-        self.get_logger().info("v14_vision ready (OpenCV %s)%s. Waiting for shots from Isaac Sim ..." % (cv2.__version__, ", window on" if show else ""))
+        self.get_logger().info("v14_vision ready (detector %s, OpenCV %s)%s. Waiting for shots from Isaac Sim ..." % (
+            self.detector + (" + opencv fallback" if self.detector == "yolo" and self.fallback else ""), cv2.__version__, ", window on" if show else ""))
+
+    def load_yolo(self, weights, conf):
+        """YOLO 모델을 읽고 한 번 데움 (첫 촬영이 늦지 않게). 실패하면 OpenCV 로 돌고 그 사실을 크게 알림"""
+        try:
+            sys.path.insert(0, os.path.join(HERE, "yolo"))
+            import vision_yolo as VY
+            import torch
+            dev = 0 if torch.cuda.is_available() else "cpu"
+            self.VY, self.yd = VY, VY.YoloDetector(weights, conf=conf, imgsz=1280, device=dev)
+            self.yd.detect(np.zeros((800, 1280, 3), np.uint8))
+            self.detector = "yolo"
+            self.get_logger().info("YOLO loaded: %s (device %s), used for %s" % (weights, dev, ", ".join(self.yolo_kinds)))
+        except Exception as e:  # noqa: BLE001
+            self.get_logger().error("YOLO NOT loaded (%r) -> running OpenCV only. Run with ~/yolo_env/bin/python and check --weights" % e)
+
+    def detect_shot(self, rgb, depth, K, kind):
+        """촬영 한 장 검출 -> (det, 쓴 방식, YOLO 추론 ms). 방식: opencv | yolo (휠, A안) | hybrid (허브, B안) | opencv-fallback"""
+        hub = kind == "look_hub"
+        cv_detect = VZ.detect_hub if hub else VZ.detect_wheel
+        if self.yd is None or kind not in self.yolo_kinds:
+            return cv_detect(rgb, depth, K), "opencv", 0.0
+        try:
+            dets, ms_y = self.yd.detect(rgb)
+            m = "hybrid" if hub else "yolo"
+            det = self.VY.detect(m, rgb, depth, K, dets, hub=hub)
+        except Exception as e:  # noqa: BLE001
+            det, m, ms_y = {"ok": False, "why": "yolo exception: %r" % e}, "yolo", 0.0
+        if (det.get("ok") and det.get("nuts") is not None) or not self.fallback:
+            if not (det.get("ok") and det.get("nuts") is not None):
+                self.get_logger().warn("%s: %s found no nuts (%s) -> reported as failed (no OpenCV fallback)" % (kind, m, det.get("why")))
+            return det, m, ms_y
+        det2 = cv_detect(rgb, depth, K)                                # YOLO 로 너트 5개를 못 정함 -> 기존 방식으로 다시
+        self.get_logger().warn("%s: %s found no nuts (%s) -> OpenCV fallback: %s" % (kind, m, det.get("why"), "ok" if det2.get("nuts") is not None else det2.get("why")))
+        if det2.get("ok") or not det.get("ok"):
+            return det2, "opencv-fallback", ms_y
+        return det, m, ms_y
 
     def heartbeat(self):
         self._hb_n += 1
@@ -211,12 +262,14 @@ class VisionNode(Node):
             self.get_logger().warn("reload failed: %r" % e)
         t0 = time.time()
         VZ.set_fit(req.get("fit", "ransac"))                         # PC1 이 정한 맞춤 방식 (ransac | ls: RANSAC 적용 전 비교용)
+        used, ms_y = "opencv", 0.0
         try:
-            det = VZ.detect_hub(b["rgb"], b["depth"], b["K"]) if req.get("kind") == "look_hub" else VZ.detect_wheel(b["rgb"], b["depth"], b["K"])
+            det, used, ms_y = self.detect_shot(b["rgb"], b["depth"], b["K"], req.get("kind"))
         except Exception as e:  # noqa: BLE001
             det = {"ok": False, "why": "exception: %r" % e}
         T = b["T"]
-        res = {"id": req.get("id"), "cam": cam, "kind": req.get("kind"), "car": req.get("car"), "corner": req.get("corner"), "sec": key[1], "nanosec": key[2], "ok": bool(det.get("ok")), "why": det.get("why")}
+        res = {"id": req.get("id"), "cam": cam, "kind": req.get("kind"), "car": req.get("car"), "corner": req.get("corner"), "sec": key[1], "nanosec": key[2], "ok": bool(det.get("ok")), "why": det.get("why"),
+               "detector": used, "ms_yolo": round(ms_y, 1)}
         if det.get("ok"):
             n_w = T[:3, :3] @ det["normal"]
             c_w = VZ.to_world(T, det["center"])[0]
@@ -243,7 +296,7 @@ class VisionNode(Node):
         out = String()
         out.data = json.dumps(res)
         self.pub_res.publish(out)
-        self.get_logger().info("%s %s %s: %s  (%.0f ms)" % (cam, req.get("car"), req.get("corner"), "centre (%.4f, %.4f, %.4f) m, rim %.1f in, nuts %s" % (
+        self.get_logger().info("[%s] %s %s %s: %s  (%.0f ms)" % (used, cam, req.get("car"), req.get("corner"), "centre (%.4f, %.4f, %.4f) m, rim %.1f in, nuts %s" % (
             *res["center"], (res["rim_inch"] or 0.0), "5" if res.get("nuts") else "not found") if res["ok"] else "FAILED: %s" % res["why"], res["ms"]))
         # 보기용 그림과 자세 토픽
         im = b["rgb"].copy()
@@ -288,7 +341,7 @@ class VisionNode(Node):
             except Exception as ex:  # noqa: BLE001
                 self.get_logger().warn("clearance drawing skipped: %s" % ex)
         cv2.rectangle(im, (0, 0), (im.shape[1], 40), (0, 0, 0), -1)
-        cv2.putText(im, "%s %s %s: %s" % (cam, req.get("car"), req.get("corner"), ("rim %.1f in, nuts %s, %.0f ms" % ((res["rim_inch"] or 0.0), "5" if res.get("nuts") else "-", res["ms"])) if res["ok"] else "FAILED"),
+        cv2.putText(im, "[%s] %s %s %s: %s" % (used, cam, req.get("car"), req.get("corner"), ("rim %.1f in, nuts %s, %.0f ms" % ((res["rim_inch"] or 0.0), "5" if res.get("nuts") else "-", res["ms"])) if res["ok"] else "FAILED"),
                     (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
         dbg = Image()
         dbg.header.stamp.sec, dbg.header.stamp.nanosec, dbg.header.frame_id = key[1], key[2], "%s_color_optical_frame" % cam
@@ -329,11 +382,21 @@ class VisionNode(Node):
 
 
 def main():
-    show = "--show" in sys.argv
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--show", action="store_true", help="창 하나(2x2)에 검출 결과 표시")
+    ap.add_argument("--scale", type=float, default=0.75)
+    ap.add_argument("--detector", choices=["opencv", "yolo"], default=os.environ.get("V14_DETECTOR", "opencv"),
+                    help="opencv = 기존 V14 | yolo = 휠 A안·허브 B안 (ultralytics 가 있는 파이썬 필요: ~/yolo_env/bin/python)")
+    ap.add_argument("--weights", default=YOLO_WEIGHTS)
+    ap.add_argument("--yolo-kinds", default=",".join(YOLO_KINDS), help="YOLO 를 쓸 촬영 종류 (쉼표). 나머지는 OpenCV")
+    ap.add_argument("--conf", type=float, default=0.25)
+    ap.add_argument("--fallback", action="store_true", help="YOLO 가 못 찾은 촬영만 OpenCV 로 다시 계산 (기본 끔)")
+    a, _ = ap.parse_known_args()
+    show = a.show
     rclpy.init()
-    node = VisionNode(show)
-    if "--scale" in sys.argv:
-        node.scale = float(sys.argv[sys.argv.index("--scale") + 1])
+    node = VisionNode(show, a.detector, a.weights, [k for k in a.yolo_kinds.split(",") if k], a.conf, a.fallback)
+    node.scale = a.scale
     try:
         while rclpy.ok():
             rclpy.spin_once(node, timeout_sec=0.05)
