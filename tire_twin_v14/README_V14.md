@@ -8,7 +8,7 @@
    (다른 곳에 풀어도 됨. 스크립트는 자기 위치 기준으로 동작)
 2. PC2 (비전 노드) 먼저 — 이 노드가 없으면 셀이 시작하지 않고 기다립니다
    ```bash
-   bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --show
+   bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --show     # 기본 = YOLO 인식 (~/yolo_env, best.pt 필요). 예전 방식은 --opencv
    ```
 3. PC1 (Isaac Sim 5.1) — 둘 중 하나
    - **창 띄워서 보기**

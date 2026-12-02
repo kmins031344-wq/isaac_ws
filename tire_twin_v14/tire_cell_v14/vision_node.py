@@ -8,7 +8,8 @@ v14 비전 ROS 2 노드: 아이작심이 보낸 D455 컬러·깊이·camera_info
   python3 ~/isaac_ws/tire_twin_v14/tire_cell_v14/vision_node.py --show   # 창 하나(2x2)에 검출 결과 표시
      위: 실시간 스트림 (집게 D455 | 너트러너 D455), 아래: 마지막 촬영 결과 (집게 | 너트러너)
      창 크기 바꾸기: --scale 0.6 (기본 0.75)
-  YOLO 로:  bash run_pc2_v14.sh --yolo [--show]   (= ~/yolo_env/bin/python vision_node.py --detector yolo)
+  기본 = YOLO 인식:  bash run_pc2_v14.sh [--show]   (= ~/yolo_env/bin/python vision_node.py --detector yolo)
+  예전 OpenCV 인식:  bash run_pc2_v14.sh --opencv
      휠 촬영 = YOLO 박스 + 최소 기하 (A안), 허브 촬영 = YOLO 영역 + 기존 OpenCV 기하 (B안). 인식은 YOLO, 3D 계산은 기존 그대로.
      못 찾으면 실패로 보고 (PC1 은 계획 위치로 계속). --fallback 을 주면 그 촬영만 OpenCV 로 다시.
      차량 스캔은 OpenCV 그대로. 결과 JSON 의 "detector" = 실제로 쓴 방식 (yolo | hybrid | opencv | opencv-fallback)
@@ -386,8 +387,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--show", action="store_true", help="창 하나(2x2)에 검출 결과 표시")
     ap.add_argument("--scale", type=float, default=0.75)
-    ap.add_argument("--detector", choices=["opencv", "yolo"], default=os.environ.get("V14_DETECTOR", "opencv"),
-                    help="opencv = 기존 V14 | yolo = 휠 A안·허브 B안 (ultralytics 가 있는 파이썬 필요: ~/yolo_env/bin/python)")
+    ap.add_argument("--detector", choices=["opencv", "yolo"], default=os.environ.get("V14_DETECTOR", "yolo"),
+                    help="yolo (기본) = 휠 A안·허브 B안 | opencv = 예전 V14 (yolo 는 ultralytics 가 있는 파이썬 필요: ~/yolo_env/bin/python)")
     ap.add_argument("--weights", default=YOLO_WEIGHTS)
     ap.add_argument("--yolo-kinds", default=",".join(YOLO_KINDS), help="YOLO 를 쓸 촬영 종류 (쉼표). 나머지는 OpenCV")
     ap.add_argument("--conf", type=float, default=0.25)

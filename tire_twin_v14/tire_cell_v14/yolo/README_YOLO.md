@@ -69,9 +69,10 @@ python3 eval_compare.py --oracle      # (선택) YOLO 대신 정답 박스 = YOL
 | dark / bright | 컬러 ×0.45 / ×1.6 |
 | occlude | 너트 하나 앞에 공구 같은 물체 (깊이 8 cm 앞) |
 
-## 셀에서 YOLO 로 돌리기 (PC2)
+## 셀에서 돌리기 (PC2, 기본이 YOLO)
 ```bash
-bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --yolo --show
+bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --show          # 기본 = YOLO
+bash ~/isaac_ws/tire_twin_v14/run_pc2_v14.sh --opencv --show # 예전 OpenCV 인식
 ```
 - 인식만 YOLO 로 바뀌고 3D 계산은 기존 그대로: 휠 촬영 = A안, 허브 촬영 = B안. 차량 스캔은 학습에 없던 장면이라 OpenCV 그대로.
 - 모델 위치: `tire_cell_v14/yolo/runs/wheel_v2/weights/best.pt` (`--weights` 로 바꿈). `*.pt` 는 git 에 안 올라가므로 GitHub Release 에서 받아 이 자리에 둡니다.
