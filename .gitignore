@@ -18,3 +18,8 @@ tire_twin_v14/tire_cell_v14/logs/
 tire_twin_v14/tire_cell_v14/results/
 tire_twin_v14/tire_cell_v14/v14_*.csv
 tire_twin_v14/tire_cell_v14/v14_summary.json
+
+# YOLO: 학습 데이터셋·학습 기록(가중치 포함)·로그는 스크립트로 다시 만듦 (best.pt 는 GitHub Release 로 공유)
+tire_twin_v14/tire_cell_v14/yolo/dataset/
+tire_twin_v14/tire_cell_v14/yolo/runs/
+tire_twin_v14/tire_cell_v14/yolo/*.log
