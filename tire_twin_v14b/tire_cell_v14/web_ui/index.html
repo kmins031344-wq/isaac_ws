@@ -16,9 +16,20 @@ h1{font-size:17px;font-weight:600;margin:0}
 .pill{font-size:12.5px;padding:3px 11px;border-radius:999px;background:var(--grey-bg);color:var(--dim);white-space:nowrap}
 .pill.run{background:#dff1e5;color:var(--green)} .pill.estop{background:var(--red-bg);color:#a3271b;font-weight:600}
 .pill.wait,.pill.pause{background:var(--amber-bg);color:var(--amber)} .pill.done{background:var(--blue-bg);color:var(--blue)}
-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr) minmax(300px,.6fr);gap:12px}
-.cams{display:flex;flex-direction:column;gap:12px;min-height:0}
-.cams .video{flex:1;min-height:0}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);gap:12px}
+.left{display:flex;flex-direction:column;gap:12px;min-height:0}
+.cctv{flex:1;min-height:0;position:relative;background:#2b2d31;border-radius:14px;overflow:hidden}
+.cctv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.cams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{position:relative;aspect-ratio:16/10;background:#2b2d31;border-radius:12px;overflow:hidden}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.lab{position:absolute;left:8px;top:8px;z-index:2;font-size:12px;font-weight:600;color:#fff;background:rgba(20,22,26,.62);padding:2px 9px;border-radius:999px;pointer-events:none}
+.lab.shot{background:rgba(31,122,67,.85)}
+.tile{cursor:zoom-in}
+#zoom{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.82);display:none;align-items:center;justify-content:center;cursor:zoom-out;padding:24px}
+#zoom.open{display:flex}
+#zoom img{max-width:100%;max-height:100%;border-radius:10px}
+#zoom .lab{left:24px;top:24px;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 .card h2{font-size:14px;font-weight:500;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline}
 .card h2 small{font-size:12px;color:var(--faint);font-weight:400}
@@ -27,7 +38,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax
 .video img{max-width:100%;max-height:100%;object-fit:contain;display:none;border-radius:8px}
 .video .ph{color:var(--faint);text-align:center;font-size:13px;padding:20px}
 .video .cap{font-size:12.5px;color:var(--dim);margin-top:8px}
-.banner{position:absolute;left:0;right:0;top:0;background:rgba(207,74,60,.93);color:#fff;text-align:center;font-weight:600;padding:8px;display:none}
+.banner{position:absolute;z-index:3;left:0;right:0;top:0;background:rgba(207,74,60,.93);color:#fff;text-align:center;font-weight:600;padding:8px;display:none}
 .side{display:flex;flex-direction:column;gap:12px;min-height:0}
 .logcard{flex:1;min-height:220px;display:flex;flex-direction:column}
 #log{flex:1;min-height:0;overflow-y:auto;margin:0 -6px;padding:0 6px;scroll-behavior:smooth}
@@ -65,7 +76,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax
 #start:disabled{background:#c9ccd2;cursor:default}
 #estop{width:100%;margin-top:8px;font:inherit;font-size:16px;font-weight:600;color:#fff;background:var(--red);border:0;border-radius:10px;padding:13px;cursor:pointer}
 #estop:active{transform:translateY(1px)} #estop.resume{background:var(--green)}
-@media (max-width:1100px){main{grid-template-columns:minmax(0,1fr) minmax(0,.6fr)}.side{grid-column:1 / -1}}
+@media (max-width:1100px){main{grid-template-columns:1fr}.cctv{min-height:360px}.cams{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){html,body{height:auto}.wrap{height:auto}main{grid-template-columns:1fr}.cams .video{min-height:200px}.video{min-height:260px}.video .stage{min-height:230px}.logcard{height:340px;flex:none}}
 </style>
 </head>
@@ -73,23 +84,14 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax
 <div class="wrap">
   <header><h1>타이어 교체 모니터</h1><span id="status" class="pill">연결 중…</span></header>
   <main>
-    <section class="card video">
-      <h2>CCTV</h2>
-      <div class="stage">
-        <img id="top" alt="위에서 내려다본 실시간 영상">
-        <div id="ph" class="ph"></div>
-        <div id="banner" class="banner"></div>
+    <div class="left">
+      <div class="cctv"><span class="lab">CCTV</span><img id="top" alt="위에서 내려다본 실시간 영상"><div id="ph" class="ph"></div><div id="banner" class="banner"></div></div>
+      <div class="cams">
+        <div class="tile"><span class="lab">그리퍼 실시간</span><img id="cam_gripper" alt="그리퍼 카메라 실시간 영상"></div>
+        <div class="tile"><span class="lab shot">그리퍼 측정</span><img id="shot_gripper" alt="그리퍼 카메라 마지막 측정 결과"></div>
+        <div class="tile"><span class="lab">너트러너 실시간</span><img id="cam_nutrunner" alt="너트러너 카메라 실시간 영상"></div>
+        <div class="tile"><span class="lab shot">너트러너 측정</span><img id="shot_nutrunner" alt="너트러너 카메라 마지막 측정 결과"></div>
       </div>
-    </section>
-    <div class="cams">
-      <section class="card video">
-        <h2>그리퍼</h2>
-        <div class="stage"><img id="cam_gripper" alt="그리퍼 카메라 실시간 영상"><div class="ph" id="ph_gripper"></div></div>
-      </section>
-      <section class="card video">
-        <h2>너트러너</h2>
-        <div class="stage"><img id="cam_nutrunner" alt="너트러너 카메라 실시간 영상"><div class="ph" id="ph_nutrunner"></div></div>
-      </section>
     </div>
     <div class="side">
       <section class="card logcard">
@@ -113,6 +115,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax
     </div>
   </main>
 </div>
+<div id="zoom"><span class="lab" id="zlab"></span><img id="zimg" alt="크게 보기"></div>
 <script>
 const $=id=>document.getElementById(id);
 let S={},rev=-1,logN=0,wheels=2,pick=null,typing=false,follow=true;
@@ -186,6 +189,7 @@ async function poll(){
     const b=$('estop');b.textContent=S.estop?'▶ 확인 후 재개':'✋ 비상정지';b.classList.toggle('resume',!!S.estop);
     const bn=$('banner');bn.style.display=S.status==='estop'?'block':'none';bn.textContent=S.status_text||'';
     if(S.has_video===false){for(const i of ['top','cam_gripper','cam_nutrunner'])$(i).style.display='none'}
+    if(S.shot_rev!==undefined&&S.shot_rev!==shotRev){shotRev=S.shot_rev;shot('gripper');shot('nutrunner')}
   }catch(e){$('status').textContent='서버 연결 끊김';$('status').className='pill estop'}
   setTimeout(poll,500);
 }
@@ -203,6 +207,16 @@ function cam(n){
   im.onerror=()=>setTimeout(()=>cam(n),1000);
   im.src='/cam/'+n+'.jpg?'+Date.now();
 }
+let shotRev=-1;
+function shot(n){
+  const im=new Image();
+  im.onload=()=>{if(im.naturalWidth){$('shot_'+n).src=im.src;$('shot_'+n).style.display='block'}};
+  im.src='/shot/'+n+'.jpg?'+Date.now();
+}
+let zid=null;
+document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{const im=t.querySelector('img');if(!im.src)return;zid=im.id;$('zlab').textContent=t.querySelector('.lab').textContent;$('zimg').src=im.src;$('zoom').classList.add('open')});
+$('zoom').onclick=()=>{zid=null;$('zoom').classList.remove('open')};
+setInterval(()=>{if(zid&&$(zid).src)$('zimg').src=$(zid).src},200);
 segs();poll();video();cam('gripper');cam('nutrunner');
 </script>
 </body>

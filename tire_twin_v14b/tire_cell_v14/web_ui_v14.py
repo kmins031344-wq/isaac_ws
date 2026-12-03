@@ -5,7 +5,7 @@
 ■ Isaac Sim 안에서 (셀을 불러온 뒤, Script Editor 또는 MCP):
     import web_ui_v14; web_ui_v14.start()          # 기본 포트 8014. 비전 노드도 같이 켬 (vision=False 면 안 켬)
   비전 노드: 켜고 4 초 동안 살아 있음 신호(/vision/heartbeat)를 기다려, 이미 돌고 있으면(다른 PC 등) 그대로 쓰고
-            없으면 이 PC 에서 ../run_pc2_v14.sh (--show) 를 띄움 (git 구조 그대로: tire_twin_v14/run_pc2_v14.sh). 로그 logs/vision_node_web.log
+            없으면 이 PC 에서 ../run_pc2_v14.sh 를 띄움 (창 없이, 결과는 웹 화면에) (git 구조 그대로: tire_twin_v14/run_pc2_v14.sh). 로그 logs/vision_node_web.log
             web_ui_v14.stop() 하면 여기서 띄운 비전 노드도 끔
   브라우저:  http://<PC1 주소>:8014     (같은 네트워크의 다른 PC·휴대폰에서도 열림)
   끄기:      web_ui_v14.stop()
@@ -45,8 +45,7 @@ TOP_VIEW = {"cx": 0.50, "cy": -2.20, "width_m": 14.4, "height_m": 11.2, "z": 15.
 CAMS = {"gripper": "/World/SideL/RobotW/WheelGripper/base/D455/Camera_OmniVision_OV9782_Color",
         "nutrunner": "/World/SideL/RobotN/Tool/D455/Camera_OmniVision_OV9782_Color"}
 CAM_RES = (480, 300)
-DET_HOLD = 4.0             # 비전(YOLO) 결과 그림을 보여 주는 시간 [s, 벽시계]. 그 뒤 다시 실시간
-DET_W = 640                # 결과 그림 가로 크기 (PC2 가 보내는 1280x800 을 줄임)
+DET_W = 640                # 마지막 촬영 결과 그림 가로 크기 (비전 노드가 보내는 1280x800 을 줄임)
 ROBOT = {"wheel_robot": "그리퍼 로봇", "nut_robot": "너트러너 로봇"}
 
 CAR_LABEL = {"avante_cn7": "아반떼 (CN7)", "k5_dl3": "K5 (DL3)", "grandeur_gn7": "그랜저 (GN7)", "k9_rj": "K9 (RJ)"}
@@ -235,12 +234,18 @@ class H(BaseHTTPRequestHandler):
             if not jpg:
                 return self._send(204)
             return self._send(200, jpg, "image/jpeg")
+        if u.path in ("/shot/gripper.jpg", "/shot/nutrunner.jpg"):        # 마지막 촬영 결과 (비전 노드 /<cam>/debug_image)
+            with _S["lock"]:
+                _S["seen"] = time.time()
+                jpg = _S["det_jpg"].get(u.path[6:-4])
+            if not jpg:
+                return self._send(204)
+            return self._send(200, jpg, "image/jpeg")
         if u.path in ("/cam/gripper.jpg", "/cam/nutrunner.jpg"):
             name = u.path[5:-4]
             with _S["lock"]:
                 _S["seen"] = time.time()
-                held = time.time() < _S["det_until"].get(name, 0.0)
-                jpg = _S["det_jpg"].get(name) if held else _S["cam_jpg"].get(name)
+                jpg = _S["cam_jpg"].get(name)
             if not jpg:
                 return self._send(204)
             return self._send(200, jpg, "image/jpeg")
@@ -359,7 +364,7 @@ def _robotcams(stage, on):
 
 
 def _on_debug(cam, msg):
-    """PC2 비전 노드의 결과 그림 (/<cam>/debug_image, rgb8) -> 줄여서 JPEG, DET_HOLD 초 동안 실시간 대신 보여 줌"""
+    """비전 노드의 결과 그림 (/<cam>/debug_image, rgb8) -> 줄여서 JPEG. 웹 화면 아래 칸 '마지막 촬영'에 계속 보여 줌"""
     try:
         import numpy as np
         im = np.frombuffer(bytes(msg.data), dtype=np.uint8).reshape(msg.height, msg.step // 3, 3)[:, :msg.width]
@@ -375,7 +380,8 @@ def _on_debug(cam, msg):
                 im = cv2.resize(im, (DET_W, int(im.shape[0] * DET_W / im.shape[1])))
         jpg = _jpeg(np.ascontiguousarray(im), 80)
         with _S["lock"]:
-            _S["det_jpg"][cam], _S["det_until"][cam] = jpg, time.time() + DET_HOLD
+            _S["det_jpg"][cam], _S["det_until"][cam] = jpg, time.time()
+            _S["shot_rev"] = _S.get("shot_rev", 0) + 1
     except Exception as ex:  # noqa: BLE001
         print(TAG, "debug image skipped:", ex)
 
@@ -591,7 +597,8 @@ def _tick(_e=None):
             _S["state"] = {"connected": True, "status": status, "status_text": text, "car": ctl.car_key, "car_label": CAR_LABEL.get(ctl.car_key, ctl.car_key),
                            "wheels": int(ctl.n_wheels), "cars": CAR_LABEL, "curtains": curt, "estop": bool(_S["estop"] or _S["trip"]), "n_done": n_done, "n_all": n_all,
                            "intruder": _S["intruder"], "has_video": True,
-                           "can_start": bool(not (_S["estop"] or _S["trip"] or pend) and (done or not playing))}
+                           "can_start": bool(not (_S["estop"] or _S["trip"] or pend) and (done or not playing)),
+                           "shot_rev": _S.get("shot_rev", 0)}
         _vision_check(now)
         _ros_debug()
         # ---- 탑뷰
@@ -612,12 +619,19 @@ def _tick(_e=None):
 
 # ---------------------------------------------------------------------------------------------- 비전 노드 같이 켜기
 def _vision_running_here():
-    import subprocess
-    try:
-        out = subprocess.run(["pgrep", "-f", "vision_node.py"], capture_output=True, text=True, timeout=3).stdout
-        return [int(x) for x in out.split()]
-    except Exception:  # noqa: BLE001
-        return []
+    """이 PC 에서 파이썬으로 vision_node.py 를 돌리는 프로세스 (명령 줄에 글자만 들어 있는 셸 등은 뺌)"""
+    out = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            with open("/proc/%s/cmdline" % d, "rb") as f:
+                argv = [a.decode("utf-8", "replace") for a in f.read().split(b"\0") if a]
+        except Exception:  # noqa: BLE001
+            continue
+        if argv and os.path.basename(argv[0]).startswith("python") and any(x.endswith("vision_node.py") for x in argv[1:]):
+            out.append(int(d))
+    return out
 
 
 def _spawn_vision(show=True):
@@ -634,9 +648,14 @@ def _spawn_vision(show=True):
     env["RMW_IMPLEMENTATION"] = os.environ.get("RMW_IMPLEMENTATION", "rmw_fastrtps_cpp")
     os.makedirs(os.path.join(HERE, "logs"), exist_ok=True)
     log = open(os.path.join(HERE, "logs", "vision_node_web.log"), "ab")
-    p = subprocess.Popen(["bash", script] + (["--show"] if show else []), cwd=os.path.dirname(HERE), env=env,
+    args = ["--show"] if show else []
+    ypy = env.get("YOLO_PY") or os.path.join(env.get("HOME", os.path.expanduser("~")), "yolo_env", "bin", "python")
+    if not os.access(ypy, os.X_OK):                                  # YOLO 파이썬(~/yolo_env)이 없는 PC: OpenCV 인식으로
+        args.append("--opencv")
+        print(TAG, "YOLO python not found (%s) -> vision node with OpenCV" % ypy)
+    p = subprocess.Popen(["bash", script] + args, cwd=os.path.dirname(HERE), env=env,
                          stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
-    print(TAG, "vision node started here: pid %d (%s%s), log logs/vision_node_web.log" % (p.pid, script, " --show" if show else ""))
+    print(TAG, "vision node started here: pid %d (%s %s), log logs/vision_node_web.log" % (p.pid, script, " ".join(args)))
     return p
 
 
@@ -666,8 +685,8 @@ def _vision_check(now):
         v["state"] = "spawned" if v["proc"] else "missing"
 
 
-def start(port=8014, vision=True, show=True):
-    """Isaac Sim 안에서 부름. vision=True: 비전 노드가 없으면 같이 켬 (show = 검출 창 표시)"""
+def start(port=8014, vision=True, show=False):
+    """Isaac Sim 안에서 부름. vision=True: 비전 노드가 없으면 같이 켬 (show=True 면 비전 노드 자체 창도 띄움. 기본은 웹 화면만)"""
     import omni.kit.app
     if vision and not (_S.get("vis") and _S["vis"].get("state") == "spawned"):
         _S["vis"] = {"t0": time.time(), "state": "check", "show": bool(show)}
