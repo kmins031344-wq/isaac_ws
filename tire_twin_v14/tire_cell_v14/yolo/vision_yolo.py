@@ -258,7 +258,7 @@ def detect_hub_yolo(rgb, depth, K, dets):
 
 
 # ---------------------------------------------------------------- B안: YOLO 영역 + 기존 OpenCV 기하
-def _crop(rgb, depth, K, box, grow):
+def _crop(rgb, depth, K, box, grow, with_origin=False):
     h, w = depth.shape
     cx, cy = (box[1] + box[3]) / 2, (box[2] + box[4]) / 2
     r = grow * max(box[3] - box[1], box[4] - box[2]) / 2
@@ -266,7 +266,8 @@ def _crop(rgb, depth, K, box, grow):
     K2 = K.copy()
     K2[0, 2] -= x0
     K2[1, 2] -= y0
-    return np.ascontiguousarray(rgb[y0:y1, x0:x1]), np.ascontiguousarray(depth[y0:y1, x0:x1]), K2
+    out = (np.ascontiguousarray(rgb[y0:y1, x0:x1]), np.ascontiguousarray(depth[y0:y1, x0:x1]), K2)
+    return out + ((x0, y0),) if with_origin else out
 
 
 def detect_wheel_hybrid(rgb, depth, K, dets):
@@ -287,10 +288,32 @@ def detect_hub_hybrid(rgb, depth, K, dets):
             return {"ok": False, "why": "hybrid: no hub box"}
         xs = np.array([[d[1], d[2], d[3], d[4]] for d in studs])
         hb = (YC.CLS["hub"], xs[:, 0].min(), xs[:, 1].min(), xs[:, 2].max(), xs[:, 3].max(), 1.0)
-    r2, d2, K2 = _crop(rgb, depth, K, hb, 2.2)                  # detect_hub 는 디스크 면(중심에서 70~140 mm)도 씀
-    det = VZ.detect_hub(r2, d2, K2)
+    r2, d2, K2, (x0, y0) = _crop(rgb, depth, K, hb, 2.2, with_origin=True)   # detect_hub 는 디스크 면(중심에서 70~140 mm)도 씀
+    keep = _stud_keep(dets, d2.shape, x0, y0) if STUD_KEEP else None
+    det = VZ.detect_hub(r2, d2, K2, keep=keep)
     det["why"] = "hybrid: " + str(det.get("why"))
+    det["stud_keep"] = keep is not None
     return det
+
+
+STUD_KEEP = True        # True: 스터드 후보를 YOLO 스터드 박스에 닿는 것만 (잡음 속 가짜 돌출 제거) | False: 예전 방식 (잘라낸 영역 전체)
+STUD_PAD = 4            # 스터드 박스 여유 [화소]
+
+
+def _stud_keep(dets, shape, x0, y0, pad=None):
+    """YOLO 스터드 박스 -> 잘라낸 그림 좌표의 bool 마스크. 박스가 3개 미만이면 None (거르지 않음: PCD 맞춤에 3점 이상 필요)"""
+    pad = STUD_PAD if pad is None else pad
+    studs = [d for d in dets if d[0] == YC.CLS["stud"]]
+    if len(studs) < 3:
+        return None
+    h, w = shape
+    m = np.zeros((h, w), bool)
+    for _, bx1, by1, bx2, by2, _c in studs:
+        a, b = max(int(bx1 - x0 - pad), 0), max(int(by1 - y0 - pad), 0)
+        c, d = min(int(bx2 - x0 + pad) + 1, w), min(int(by2 - y0 + pad) + 1, h)
+        if c > a and d > b:
+            m[b:d, a:c] = True
+    return m if m.any() else None
 
 
 # ---------------------------------------------------------------- 한 곳에서 부르기
