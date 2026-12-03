@@ -1,0 +1,29 @@
+# 타이어 교체 v14b (2026-12-03)
+
+`tire_twin_v14` 를 그대로 두고 옆에 따로 둔 최신판입니다. 구조는 `tire_twin_v14` 와 같습니다 (`run_pc1_v14.sh`, `run_pc2_v14.sh`, `tire_cell_v14/`).
+
+## v14 와 다른 점
+- **앞·뒤 동시 작업 + 너트 보관판** (`변경내용_2026-12-02_앞뒤동시_보관판.md`)
+- **동네 정비소 장식** (`decor_v14.py`, `make_decor_textures.py`): 벽·바닥·포스터·천장 형광등. 조명은 실제 정비소처럼 어둡게
+  (하늘빛 500 · 햇빛 300 · 형광등 20000). 하늘빛을 220 까지 낮추면 차량 스캔(OpenCV)이 림을 잘못 잼
+- **웹 UI** (`web_ui_v14.py`, `web_ui/index.html`, 포트 8014)
+  - CCTV(위에서 본 화면) + 그리퍼·너트러너 카메라 실시간. 비전 결과가 오면 그 그림을 4 초 보여 주고 다시 실시간
+  - 작업 진행: 작업 시작 / 로봇 이동 중 / 너트러너 인식 / 타이어 인식 / 너트 작업 중 / 너트 작업 완료
+  - 작업자가 차종을 입력하고 바퀴(전륜 / 전륜·후륜)를 고른 뒤 **작업 시작**을 눌러야 로봇이 움직임
+  - 켤 때 비전 노드도 같이 켬: 4 초 안에 `/vision/heartbeat` 가 오면(다른 PC 에서 이미 실행 중) 그대로 쓰고, 없으면 같은 PC 에서 `run_pc2_v14.sh --show` 를 띄움
+- **차종**: 처음 불러오면 그랜저, 그 뒤 정지 → 재생(또는 작업 끝난 뒤 재생)마다 다른 차종. 불러와도 바로 재생하지 않음 (`reload_v14(play=True)` 면 바로 재생)
+- 비전 쪽 파일(`vision_node.py`, `vision_v14.py`, `yolo/`, `run_pc2_v14.sh`)은 `tire_twin_v14` (main) 과 같음 (YOLO 기본). 토픽은 `/vision/...`, `/<cam>/...`
+
+## 켜기
+PC1 (Isaac Sim): `bash start_isaac_gui_pc1_v14.sh` 로 Isaac 을 켠 뒤 Script Editor 에서
+```python
+import os; D = os.environ["TIRE_V14_DIR"]
+exec(open(D + "/mcp_reload.py").read())
+reload_v14()                                  # 그랜저, 재생 안 함
+import web_ui_v14; web_ui_v14.start()         # http://<PC1 주소>:8014  (비전 노드가 없으면 같이 켬)
+```
+PC2 (비전, 다른 PC 에서 따로 켤 때): `bash tire_twin_v14b/run_pc2_v14.sh --show` (ROS_DOMAIN_ID 136)
+
+## YOLO 가중치
+`*.pt` 는 git 에 안 올라갑니다. `tire_twin_v14b/tire_cell_v14/yolo/runs/wheel_v2/weights/best.pt` 에 없으면
+`tire_twin_v14/tire_cell_v14/yolo/runs/wheel_v2/weights/best.pt` 를 씁니다 (이미 v14 에 넣어 둔 것 그대로 사용).

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>타이어 교체 모니터</title>
+<style>
+:root{--bg:#f4f4f2;--card:#fff;--line:#e3e2de;--ink:#1c1d1f;--dim:#6d6f73;--faint:#9a9ca0;--blue:#2f5fb3;--blue-bg:#d9e5fa;
+  --green:#1f7a43;--red:#cf4a3c;--red-bg:#f9dedb;--amber:#a86a08;--amber-bg:#fbeccd;--grey-bg:#ececea}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+.wrap{max-width:1680px;height:100%;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:17px;font-weight:600;margin:0}
+.pill{font-size:12.5px;padding:3px 11px;border-radius:999px;background:var(--grey-bg);color:var(--dim);white-space:nowrap}
+.pill.run{background:#dff1e5;color:var(--green)} .pill.estop{background:var(--red-bg);color:#a3271b;font-weight:600}
+.pill.wait,.pill.pause{background:var(--amber-bg);color:var(--amber)} .pill.done{background:var(--blue-bg);color:var(--blue)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr) minmax(300px,.6fr);gap:12px}
+.cams{display:flex;flex-direction:column;gap:12px;min-height:0}
+.cams .video{flex:1;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font-size:14px;font-weight:500;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+.card h2 small{font-size:12px;color:var(--faint);font-weight:400}
+.video{display:flex;flex-direction:column;min-height:320px;background:#f0f0ee}
+.video .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border-radius:8px}
+.video img{max-width:100%;max-height:100%;object-fit:contain;display:none;border-radius:8px}
+.video .ph{color:var(--faint);text-align:center;font-size:13px;padding:20px}
+.video .cap{font-size:12.5px;color:var(--dim);margin-top:8px}
+.banner{position:absolute;left:0;right:0;top:0;background:rgba(207,74,60,.93);color:#fff;text-align:center;font-weight:600;padding:8px;display:none}
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.logcard{flex:1;min-height:220px;display:flex;flex-direction:column}
+#log{flex:1;min-height:0;overflow-y:auto;margin:0 -6px;padding:0 6px;scroll-behavior:smooth}
+.row{display:grid;grid-template-columns:58px 16px 1fr;font-size:14px;gap:6px;padding:4px 6px;border-radius:7px;align-items:baseline}
+.row .w{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.row .ic{text-align:center;font-size:12px}
+.row .who{font-size:11px;color:var(--dim);background:var(--grey-bg);border-radius:5px;padding:0 6px;margin-right:6px;white-space:nowrap}
+.row.step.run{background:var(--blue-bg);color:#1d3f80} .row.step.run .who{background:#fff8;color:#1d3f80}
+.row.step.done .ic{color:var(--green)}
+.row.event{color:var(--dim);font-size:13px} .row.event .ic{color:var(--faint)}
+.row.sys{color:var(--blue)} .row.alarm{color:#a3271b;font-weight:600;background:var(--red-bg)}
+.cnt{font-size:11.5px;color:var(--faint);margin-left:5px}
+.empty{color:var(--faint);font-size:13px;padding:14px 6px}
+.cur{display:flex;align-items:center;gap:9px;padding:3px 0;font-size:13.5px}
+.tag{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--grey-bg);color:var(--dim);min-width:44px;text-align:center}
+.tag.ok{background:#dff1e5;color:var(--green)} .tag.trip{background:var(--red-bg);color:#a3271b;font-weight:600} .tag.mute{background:var(--amber-bg);color:var(--amber)}
+.cur .tx{color:var(--dim);font-size:12.5px} .cur .sp{flex:1}
+.lnk{border:0;background:none;color:var(--faint);font:inherit;font-size:12px;cursor:pointer;padding:2px 4px;text-decoration:underline}
+.lnk:hover{color:var(--ink)}
+.combo{position:relative}
+.combo input{width:100%;font:inherit;font-size:15px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;outline:none;background:#fff;color:var(--ink)}
+.combo input:focus{border-color:var(--blue)}
+.list{border:1px solid var(--line);border-radius:9px;margin-top:6px;overflow:hidden;display:none}
+.list.open{display:block}
+.opt{padding:6px 12px;cursor:pointer;font-size:13.5px;display:flex;justify-content:space-between}
+.opt:hover,.opt.sel{background:var(--grey-bg)} .opt small{color:var(--faint)}
+.confirm{display:none;margin-top:8px;font-size:13px;background:var(--amber-bg);color:#6b4304;border-radius:9px;padding:8px 10px}
+.confirm.open{display:block} .confirm .btns{display:flex;gap:8px;margin-top:6px}
+.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 12px;cursor:pointer}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg{display:flex;gap:6px;margin-top:8px;font-size:13px;align-items:center;color:var(--dim)}
+.seg button{font:inherit;font-size:12.5px;border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 10px;cursor:pointer;color:var(--dim)}
+.seg button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+#start{width:100%;margin-top:12px;font:inherit;font-size:16px;font-weight:600;color:#fff;background:var(--blue);border:0;border-radius:10px;padding:13px;cursor:pointer}
+#start:disabled{background:#c9ccd2;cursor:default}
+#estop{width:100%;margin-top:8px;font:inherit;font-size:16px;font-weight:600;color:#fff;background:var(--red);border:0;border-radius:10px;padding:13px;cursor:pointer}
+#estop:active{transform:translateY(1px)} #estop.resume{background:var(--green)}
+@media (max-width:1100px){main{grid-template-columns:minmax(0,1fr) minmax(0,.6fr)}.side{grid-column:1 / -1}}
+@media (max-width:860px){html,body{height:auto}.wrap{height:auto}main{grid-template-columns:1fr}.cams .video{min-height:200px}.video{min-height:260px}.video .stage{min-height:230px}.logcard{height:340px;flex:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>타이어 교체 모니터</h1><span id="status" class="pill">연결 중…</span></header>
+  <main>
+    <section class="card video">
+      <h2>CCTV</h2>
+      <div class="stage">
+        <img id="top" alt="위에서 내려다본 실시간 영상">
+        <div id="ph" class="ph"></div>
+        <div id="banner" class="banner"></div>
+      </div>
+    </section>
+    <div class="cams">
+      <section class="card video">
+        <h2>그리퍼</h2>
+        <div class="stage"><img id="cam_gripper" alt="그리퍼 카메라 실시간 영상"><div class="ph" id="ph_gripper"></div></div>
+      </section>
+      <section class="card video">
+        <h2>너트러너</h2>
+        <div class="stage"><img id="cam_nutrunner" alt="너트러너 카메라 실시간 영상"><div class="ph" id="ph_nutrunner"></div></div>
+      </section>
+    </div>
+    <div class="side">
+      <section class="card logcard">
+        <h2>작업 진행</h2>
+        <div id="log"></div>
+      </section>
+      <section class="card">
+        <h2>라이트 커튼 감지</h2>
+        <div id="curt"><div class="empty" style="padding:2px 0">정보 없음</div></div>
+      </section>
+      <section class="card">
+        <h2>차종</h2>
+        <div class="combo">
+          <input id="car" type="text" autocomplete="off" placeholder="차종 입력" aria-label="차종">
+          <div id="list" class="list"></div>
+        </div>
+        <div class="seg">바퀴 <button data-w="2">전륜</button><button data-w="4">전륜·후륜</button></div>
+        <button id="start" disabled>▶ 작업 시작</button>
+        <button id="estop">✋ 비상정지</button>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let S={},rev=-1,logN=0,wheels=2,pick=null,typing=false,follow=true;
+const post=(p,b)=>fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).catch(()=>{});
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+
+$('log').addEventListener('scroll',()=>{const l=$('log');follow=l.scrollHeight-l.scrollTop-l.clientHeight<40});
+
+function renderLog(log){
+  const box=$('log');
+  if(!log.length){box.replaceChildren();return}
+  const f=document.createDocumentFragment();
+  for(const e of log){
+    const r=el('div','row '+e.kind+(e.state?' '+e.state:''));
+    r.append(el('span','w',e.wall));
+    const ic=e.kind==='step'?(e.state==='done'?'✓':'▷'):e.kind==='alarm'?'!':e.kind==='sys'?'●':'·';
+    r.append(el('span','ic',ic));
+    const t=el('span','tx');
+    t.append(document.createTextNode(e.text));
+    if(e.n>1)t.append(el('span','cnt','×'+e.n));
+    r.append(t);f.append(r);
+  }
+  box.replaceChildren(f);
+  if(follow)box.scrollTop=box.scrollHeight;
+}
+function renderCurt(cs){
+  const box=$('curt');
+  if(!cs||!cs.length){box.replaceChildren(el('div','empty','정보 없음'));return}
+  const f=document.createDocumentFragment();
+  for(const c of cs){
+    const r=el('div','cur');
+    r.append(el('span','tag '+c.state,c.state==='trip'?'감지':c.state==='ok'?'정상':c.state==='mute'?'뮤팅':'꺼짐'));
+    r.append(el('span','',c.name));
+    if(c.state!=='ok')r.append(el('span','tx',c.text));
+    f.append(r);
+  }
+  box.replaceChildren(f);
+}
+function renderList(){
+  const q=$('car').value.trim().toLowerCase(),box=$('list');
+  const cars=S.cars||{};
+  const hits=Object.entries(cars).filter(([k,v])=>!q||v.toLowerCase().includes(q)||k.includes(q));
+  box.replaceChildren(...hits.map(([k,v])=>{const o=el('div','opt'+(k===pick?' sel':''));o.append(el('span','',v));
+    o.onmousedown=ev=>{ev.preventDefault();choose(k)};return o}));
+  box.classList.toggle('open',typing&&hits.length>0);
+}
+function choose(k){pick=k;typing=false;$('car').value=S.cars[k];$('car').blur();renderList();btns()}
+function match(){
+  const q=$('car').value.trim().toLowerCase();if(!q)return null;
+  const hits=Object.entries(S.cars||{}).filter(([k,v])=>v.toLowerCase().includes(q)||k.includes(q));
+  return hits.length===1?hits[0][0]:(hits.find(([k,v])=>v.toLowerCase()===q)||[null])[0];
+}
+$('car').addEventListener('focus',()=>{typing=true;$('car').select();renderList()});
+$('car').addEventListener('input',()=>{typing=true;pick=null;renderList();btns()});
+$('car').addEventListener('blur',()=>{typing=false;const k=pick||match();if(k)choose(k);else renderList()});
+$('car').addEventListener('keydown',e=>{if(e.key==='Enter'){const o=document.querySelector('#list .opt');if(o)o.dispatchEvent(new MouseEvent('mousedown'))}});
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{wheels=+b.dataset.w;segs()});
+function btns(){const b=$('start');b.disabled=!(S.can_start&&pick);b.textContent=S.can_start||S.status==='estop'?'▶ 작업 시작':'작업 중'}
+$('start').onclick=()=>{if(!pick||!S.can_start)return;post('start',{car:pick,wheels});pick=null;S.can_start=false;btns()};
+function segs(){document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',+b.dataset.w===wheels))}
+$('estop').onclick=()=>post(S.estop?'resume':'estop');
+
+async function poll(){
+  try{
+    const r=await fetch('/api/state?rev='+rev,{cache:'no-store'});
+    S=await r.json();
+    $('status').textContent=S.status_text||'';$('status').className='pill '+(S.status||'');
+    if(S.log){rev=S.rev;renderLog(S.log)}
+    renderCurt(S.curtains);
+    btns();
+    const b=$('estop');b.textContent=S.estop?'▶ 확인 후 재개':'✋ 비상정지';b.classList.toggle('resume',!!S.estop);
+    const bn=$('banner');bn.style.display=S.status==='estop'?'block':'none';bn.textContent=S.status_text||'';
+    if(S.has_video===false){for(const i of ['top','cam_gripper','cam_nutrunner'])$(i).style.display='none'}
+  }catch(e){$('status').textContent='서버 연결 끊김';$('status').className='pill estop'}
+  setTimeout(poll,500);
+}
+function video(){
+  if(S.has_video===false||!S.connected){setTimeout(video,1000);return}
+  const im=new Image();
+  im.onload=()=>{if(im.naturalWidth){$('top').src=im.src;$('top').style.display='block';$('ph').style.display='none'}setTimeout(video,200)};
+  im.onerror=()=>setTimeout(video,1000);
+  im.src='/top.jpg?'+Date.now();
+}
+function cam(n){
+  if(S.has_video===false||!S.connected){setTimeout(()=>cam(n),1000);return}
+  const im=new Image();
+  im.onload=()=>{if(im.naturalWidth){$('cam_'+n).src=im.src;$('cam_'+n).style.display='block'}setTimeout(()=>cam(n),200)};
+  im.onerror=()=>setTimeout(()=>cam(n),1000);
+  im.src='/cam/'+n+'.jpg?'+Date.now();
+}
+segs();poll();video();cam('gripper');cam('nutrunner');
+</script>
+</body>
+</html>
