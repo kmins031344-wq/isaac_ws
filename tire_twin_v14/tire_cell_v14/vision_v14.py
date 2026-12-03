@@ -413,9 +413,10 @@ def fit_pcd(q):
     return c, a0, res, model
 
 
-def detect_hub(rgb, depth, K, z_range=(0.35, 1.6), debug=None):
+def detect_hub(rgb, depth, K, z_range=(0.35, 1.6), debug=None, keep=None):
     """휠을 뺀 허브: 스터드 5개(허브 면에서 카메라 쪽으로 튀어나온 가는 원기둥)의 끝을 찾아 PCD 원을 맞춤.
-    -> dict(ok, center(스터드 끝 평면 위 PCD 중심), normal(카메라 쪽), nuts(스터드 끝 5점), n_blobs, ...) 카메라 좌표. 공구에 1개가 가려도 됨"""
+    -> dict(ok, center(스터드 끝 평면 위 PCD 중심), normal(카메라 쪽), nuts(스터드 끝 5점), n_blobs, ...) 카메라 좌표. 공구에 1개가 가려도 됨
+    keep: (선택) depth 와 같은 크기의 bool 그림. 주면 스터드 후보 중 끝면이 이 영역에 닿는 것만 씀 (예: YOLO 스터드 박스). None = 예전과 같음"""
     from itertools import combinations
     h, w = depth.shape
     valid = np.isfinite(depth) & (depth > z_range[0]) & (depth < z_range[1])
@@ -442,6 +443,8 @@ def detect_hub(rgb, depth, K, z_range=(0.35, 1.6), debug=None):
         pr = prot[m]
         top = m & (prot >= 0.75 * np.percentile(pr, 95))        # 끝면 (가장 많이 튀어나온 부분)
         if top.sum() < 5:
+            continue
+        if keep is not None and not keep[top].any():               # 허용 영역(YOLO 스터드 박스) 밖의 후보는 버림
             continue
         cands.append((P[top].mean(axis=0), float(np.percentile(pr, 95)), int(a)))
     if debug is not None:
