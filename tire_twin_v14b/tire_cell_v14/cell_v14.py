@@ -266,7 +266,7 @@ class Controller:
         for side, sd in self.sides.items():
             for key, p in sd["meta"]["seat_local"].items():
                 w, k = [int(v) for v in key.split("_")]
-                if w >= self.n_wheels:
+                if w not in sd["meta"].get("wheel_idx", list(range(self.n_wheels // 2))):     # (12/03) 계획에 든 바퀴만 (뒷바퀴만 = [1])
                     continue
                 c = sd["corners"][w]
                 Th = np.array(self.info_nom["corners"][c]["T_hub"])       # 계획의 너트 자리는 명목 차 위치 기준 -> 허브 좌표로 바꿀 때도 명목 허브로 (차를 옮겨 놓으면 너트도 허브를 따라감)

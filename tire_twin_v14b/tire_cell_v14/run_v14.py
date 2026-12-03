@@ -16,7 +16,7 @@ import sys
 sys.stdout.reconfigure(line_buffering=True)
 ap = argparse.ArgumentParser()
 ap.add_argument("--car", default="random")
-ap.add_argument("--wheels", type=int, default=2)
+ap.add_argument("--wheels", type=int, default=2, choices=[1, 2, 4], help="1 = 뒷바퀴만, 2 = 앞바퀴, 4 = 앞·뒤")
 ap.add_argument("--headless", action="store_true")
 ap.add_argument("--exit", action="store_true")
 ap.add_argument("--runs", type=int, default=1)

@@ -518,7 +518,7 @@ def _tick(_e=None):
                         tl.play()
             elif cmd == "car":
                 ctl.car_req = b["car"]
-                if int(b.get("wheels") or 0) in (2, 4):
+                if int(b.get("wheels") or 0) in (1, 2, 4):          # 1 = 후륜만, 2 = 전륜, 4 = 전륜·후륜
                     ctl.n_wheels = int(b["wheels"])
                 _S["estop"], _S["trip"] = False, None
                 tl.stop()                                             # 정지 -> cell_v14 가 몇 프레임 뒤 그 차를 고르고 계획을 읽음
@@ -528,7 +528,7 @@ def _tick(_e=None):
                 if _S["estop"] or _S["trip"] or _S["pending"] or (tl.is_playing() and not ctl.done):
                     continue
                 ctl.car_req = b["car"]
-                if int(b.get("wheels") or 0) in (2, 4):
+                if int(b.get("wheels") or 0) in (1, 2, 4):          # 1 = 후륜만, 2 = 전륜, 4 = 전륜·후륜
                     ctl.n_wheels = int(b["wheels"])
                 if tl.is_stopped():                                   # 이미 정지 상태: 정지 이벤트가 안 오므로 여기서 차를 바꿈
                     import asyncio
@@ -797,7 +797,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true", help="Isaac 없이 계획 파일을 재생해 화면만 확인")
     ap.add_argument("--car", default="grandeur_gn7", choices=list(CAR_LABEL))
-    ap.add_argument("--wheels", type=int, default=2, choices=[2, 4])
+    ap.add_argument("--wheels", type=int, default=2, choices=[1, 2, 4])
     ap.add_argument("--speed", type=float, default=4.0)
     ap.add_argument("--port", type=int, default=8014)
     a = ap.parse_args()

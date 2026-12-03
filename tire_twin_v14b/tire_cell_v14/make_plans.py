@@ -26,7 +26,7 @@ def job(args):
         pl = P.plan_side(info, side, nw, arm, nar, verbose=True)
         for k, v in pl["arrays"].items():
             data["%s_%s" % (side, k)] = v
-        meta = {k: pl[k] for k in ("side", "back", "car", "n_wheels", "marks", "park_r", "park_n", "jaw_app", "jaw_close", "half_w", "margin_w", "margin_n", "rest_z", "bal")}
+        meta = {k: pl[k] for k in ("side", "back", "car", "n_wheels", "wheel_idx", "marks", "park_r", "park_n", "jaw_app", "jaw_close", "half_w", "margin_w", "margin_n", "rest_z", "bal")}
         meta["head_r"], meta["head_up"] = pl["head_r"], pl["head_up"]      # v14: 바퀴별 헤드 축 반지름(명목), 스포크 0 방향
         meta["seat_local"] = {k: list(map(float, v)) for k, v in pl["seat_local"].items()}
         meta["n_tuck"] = list(map(float, pl["n_tuck"]))
@@ -50,7 +50,8 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     sys.path.insert(0, HERE)
     import v14_layout as L
-    jobs = [(c, n) for c in L.CARS for n in (2, 4)]
+    NW = [int(x) for x in os.environ.get("PLAN_WHEELS", "2,4,1").split(",")]     # 1 = 뒷바퀴만 (12/03)
+    jobs = [(c, n) for c in L.CARS for n in NW]
     with Pool(min(len(jobs), os.cpu_count() or 4)) as pool:
         res = pool.map(job, jobs)
     summary = {"%s_%dw" % (c, n): s for c, n, s in res}

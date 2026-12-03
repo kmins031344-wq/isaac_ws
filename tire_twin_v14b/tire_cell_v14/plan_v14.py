@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-v14 작업 계획: 차량 x 시나리오(앞바퀴 2개 / 휠 4개) x 좌우 마다 두 로봇의 관절 궤적과 사건(너트·휠 붙임/뗌) 시각을 만든다.
+v14 작업 계획: 차량 x 시나리오(앞바퀴 2개 / 휠 4개 / 뒷바퀴만 = n_wheels 1) x 좌우 마다 두 로봇의 관절 궤적과 사건(너트·휠 붙임/뗌) 시각을 만든다.
 
   - 허브·스터드·타이어 반경은 차량 USD 의 TF 에서 읽는다 (v14_layout.car_info). 카메라 비전은 쓰지 않음.
   - 휠 로봇 RS080N + 4조 그리퍼(v7 구조, v14 치수), 너트 로봇 RS013N + QST50-150 (380 r/min, 30~150 N·m)
@@ -295,7 +295,8 @@ def R_from_z(z):
 def plan_side(info, side, n_wheels, arm, nar, verbose=True):
     _, back = L.side_frame(side)
     S = L.SPEED
-    wheels = [L.wheel_local(info, side, w) for w in range(n_wheels // 2)]
+    IDX = {1: [1], 2: [0], 4: [0, 1]}[int(n_wheels)]                      # (12/03) 고른 바퀴 번호: 0 앞, 1 뒤. n_wheels 1 = 뒷바퀴만
+    wheels = [L.wheel_local(info, side, w) for w in IDX]
     nW = len(wheels)
     # 휠 로봇은 언제나 바퀴의 벽 쪽(탈착기 쪽), 너트 로봇은 바퀴의 앞쪽에 선다. 두 로봇이 레일 위에서 서로 지나가는 것은
     # 한쪽이 팔을 접고 있을 때만 하도록 순서를 맞춘다.
@@ -816,8 +817,8 @@ def plan_side(info, side, n_wheels, arm, nar, verbose=True):
     t_f = ngo(tN, [n_home, fold_at(n_home[0]), n_tuck])
     log("nut_robot", "팔 접기", tN, t_f, 0)
     tN = t_f
-    tR = rail_w(max(td, tr0), wait_r[0], "주차 위치에서 앞바퀴 뒤 대기 위치로 (대기 자세 그대로)", 0)
-    WN = ("앞바퀴", "뒷바퀴")
+    WN = tuple(("앞바퀴", "뒷바퀴")[i] for i in IDX)                       # (12/03) 단계 이름은 실제 바퀴 이름 (뒷바퀴만이면 "뒷바퀴")
+    tR = rail_w(max(td, tr0), wait_r[0], "주차 위치에서 %s 뒤 대기 위치로 (대기 자세 그대로)" % WN[0], 0)
     for w in range(nW if nW == 1 else 0):                                  # 앞바퀴만: 소켓이 너트를 문 채로 기다렸다 다시 조임
         if w > 0:
             tN = rail_n(max(tN, tR), stop_n[w], "%s 앞으로 이동" % WN[w], w)
@@ -928,9 +929,16 @@ def plan_side(info, side, n_wheels, arm, nar, verbose=True):
     for k in out:
         out[k] = np.array(out[k], dtype=np.float64)
     events.sort(key=lambda e: e["t"])
+    if IDX != list(range(nW)):                                            # (12/03) 바퀴 번호를 목록 순서 -> 실제 바퀴 번호로 (제어기는 corners[w] 로 바퀴를 찾음)
+        for e in events:
+            if "w" in e:
+                e["w"] = IDX[int(e["w"])]
+        for s_ in steps:
+            if s_["wheel"] != "":
+                s_["wheel"] = IDX[int(s_["wheel"])]
     plan = {"side": side, "back": back, "car": info["key"], "n_wheels": n_wheels, "arrays": out, "events": events, "steps": steps, "marks": marks,
             "park_r": park_r, "park_n": park_n, "jaw_app": jaw_app, "jaw_close": jaw_close, "head_r": [float(r) for r in head_r], "head_up": [NP[w]["up"].tolist() for w in range(nW)], "half_w": half_w,
-            "seat_local": {"%d_%d" % (w, k): NP[w]["seat_local"][k] for w in NP for k in range(5)}, "margin_w": margin_w, "margin_n": margin_n,
+            "seat_local": {"%d_%d" % (IDX[w], k): NP[w]["seat_local"][k] for w in NP for k in range(5)}, "wheel_idx": list(IDX), "margin_w": margin_w, "margin_n": margin_n,
             "n_tuck": np.degrees(n_tuck), "n_home": np.degrees(n_home), "q_home": q_home, "q_trav": q_trav, "bal": {"center": [float(L.BAL_X), float(back * L.BAL_Y), float(L.BAL_Z)], "hang": float(L.BAL_HANG)}, "rest_z": {k: PL[k]["rest_z"] for k in PL}}
     plan["checks"] = run_checks(plan, info, side, arm, nar, tr, qtr, qn, wheels, stop_r)
     if verbose:
