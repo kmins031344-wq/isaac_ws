@@ -896,7 +896,7 @@ class Controller:
         if not self.remote_only():
             return False
         if not self.pc2_alive():                                       # PC2 가 없으면 셀 전체 정지 (시작도 안 함, 도중에 끊기면 그 자리에서 멈춤)
-            self.wait_note("PC2 vision node not running (no heartbeat on /v10/vision/heartbeat): the whole cell is stopped until it is")
+            self.wait_note("PC2 vision node not running (no heartbeat on /vision/heartbeat): the whole cell is stopped until it is")
             return True
         if self.__dict__.get("vis_remote_q") is not None or self.__dict__.get("scan_end_wait"):
             return True
@@ -1087,7 +1087,7 @@ class Controller:
             self.ros_wait = getattr(self, "ros_wait", {})
             self.ros_wait[self.ros_id] = {"gt": shot["gt"], "side": p["side"], "c": c, "kind": p["kind"], "t": self.t, "wall": time.time(), "w": p.get("w"),
                                           "shot": shot if remote else None, "applied": not remote}
-            self.evrows.append([round(self.t, 2), p["side"], "ros_pub", c, "shot published on /v10/%s/... (%d vision node listening%s)" % (
+            self.evrows.append([round(self.t, 2), p["side"], "ros_pub", c, "shot published on /%s/... (%d vision node listening%s)" % (
                 camn, RB.n_listeners(), "; computed only on the node" if remote else "")])
             return True
         except Exception as ex:  # noqa: BLE001

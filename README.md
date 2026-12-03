@@ -159,28 +159,28 @@ reload_v14(car="grandeur_gn7", wheels=2, play=True)
 
 | 단계 | 내용 | 관련 파일 |
 | --- | --- | --- |
-| 1. 살아 있음 신호 | `/v10/vision/heartbeat`를 계속 보냄. PC1은 이 신호가 없으면 셀을 멈춤 | `vision_node.py` |
+| 1. 살아 있음 신호 | `/vision/heartbeat`를 계속 보냄. PC1은 이 신호가 없으면 셀을 멈춤 | `vision_node.py` |
 | 2. 수신 | 촬영 요청과 같은 시각의 컬러·깊이·카메라 정보·카메라 자세를 모음 | `vision_node.py` |
 | 3. 인식 | 깊이를 3D 점으로 바꾸고 휠 앞면(평면), 림(원), 너트 포켓 또는 스터드 5개(PCD 114.3 원)를 찾아 휠 중심, 휠 축 방향, 허브 회전각, 너트 위치를 계산 | `vision_v14.py` |
-| 4. 응답 | 결과를 JSON으로 `/v10/vision/result`에 보냄. 시각화용으로 휠 자세, 너트 위치, 디버그 영상도 냄 | `vision_node.py` |
+| 4. 응답 | 결과를 JSON으로 `/vision/result`에 보냄. 시각화용으로 휠 자세, 너트 위치, 디버그 영상도 냄 | `vision_node.py` |
 
 ### ROS 2 토픽
 
-`<cam>`은 `gripper`(휠 로봇 카메라) 또는 `nutrunner`(너트 로봇 카메라)입니다. 토픽 이름의 `/v10/` 접두사는 이전 버전부터 써 온 이름입니다.
+`<cam>`은 `gripper`(휠 로봇 카메라) 또는 `nutrunner`(너트 로봇 카메라)입니다.
 
 | 방향 | 토픽 | 형식 | 내용 |
 | --- | --- | --- | --- |
-| PC1 → PC2 | `/v10/<cam>/color/image_raw` | `sensor_msgs/Image` (rgb8) | 컬러 영상 |
-| PC1 → PC2 | `/v10/<cam>/depth/image_rect_raw` | `sensor_msgs/Image` (32FC1, m) | 깊이 영상 |
-| PC1 → PC2 | `/v10/<cam>/color/camera_info` | `sensor_msgs/CameraInfo` | 카메라 내부 파라미터 |
-| PC1 → PC2 | `/v10/<cam>/camera_pose` | `geometry_msgs/PoseStamped` | 월드 기준 카메라 자세 |
-| PC1 → PC2 | `/v10/vision/request` | `std_msgs/String` (JSON) | 촬영 요청 (id, 카메라, 종류, 차종, 바퀴) |
-| PC1 → PC2 | `/v10/<cam>/stream/image_raw`, `/stream/depth` | `sensor_msgs/Image` | 실시간 보기용 저해상도 영상 (보정에는 안 씀) |
-| PC2 → PC1 | `/v10/vision/result` | `std_msgs/String` (JSON) | 인식 결과 |
-| PC2 → PC1 | `/v10/vision/heartbeat` | `std_msgs/String` | 노드 살아 있음 신호 |
-| PC2 → (보기) | `/v10/<cam>/wheel_pose` | `geometry_msgs/PoseStamped` | 휠 중심과 축 (z축 = 휠 바깥 방향) |
-| PC2 → (보기) | `/v10/<cam>/nuts` | `geometry_msgs/PoseArray` | 너트 5개 위치 |
-| PC2 → (보기) | `/v10/<cam>/debug_image`, `/stream/annotated` | `sensor_msgs/Image` | 인식 결과를 그린 영상 (`rqt_image_view`로 볼 수 있음) |
+| PC1 → PC2 | `/<cam>/color/image_raw` | `sensor_msgs/Image` (rgb8) | 컬러 영상 |
+| PC1 → PC2 | `/<cam>/depth/image_rect_raw` | `sensor_msgs/Image` (32FC1, m) | 깊이 영상 |
+| PC1 → PC2 | `/<cam>/color/camera_info` | `sensor_msgs/CameraInfo` | 카메라 내부 파라미터 |
+| PC1 → PC2 | `/<cam>/camera_pose` | `geometry_msgs/PoseStamped` | 월드 기준 카메라 자세 |
+| PC1 → PC2 | `/vision/request` | `std_msgs/String` (JSON) | 촬영 요청 (id, 카메라, 종류, 차종, 바퀴) |
+| PC1 → PC2 | `/<cam>/stream/image_raw`, `/stream/depth` | `sensor_msgs/Image` | 실시간 보기용 저해상도 영상 (보정에는 안 씀) |
+| PC2 → PC1 | `/vision/result` | `std_msgs/String` (JSON) | 인식 결과 |
+| PC2 → PC1 | `/vision/heartbeat` | `std_msgs/String` | 노드 살아 있음 신호 |
+| PC2 → (보기) | `/<cam>/wheel_pose` | `geometry_msgs/PoseStamped` | 휠 중심과 축 (z축 = 휠 바깥 방향) |
+| PC2 → (보기) | `/<cam>/nuts` | `geometry_msgs/PoseArray` | 너트 5개 위치 |
+| PC2 → (보기) | `/<cam>/debug_image`, `/stream/annotated` | `sensor_msgs/Image` | 인식 결과를 그린 영상 (`rqt_image_view`로 볼 수 있음) |
 
 ---
 
@@ -430,7 +430,7 @@ PYTHONPATH=$U LD_LIBRARY_PATH=$U/bin ~/isaacsim/python.sh make_gaintune_nut5.py 
 | `ROS 2 Jazzy 를 찾지 못했습니다` (PC2) | ROS 2 Jazzy 설치 확인 (`/opt/ros/jazzy/setup.bash`) |
 | PC1에서 ROS 2 브리지 오류 | 셸에 다른 ROS 2 환경이 source되어 있으면 충돌할 수 있음. 새 터미널에서 스크립트로 실행 |
 | PC2에서 토픽이 보이는지 확인 | `source /opt/ros/jazzy/setup.bash && ROS_DOMAIN_ID=136 ros2 topic list` |
-| 카메라 영상 보기 | PC2에서 `--show`, 또는 `ros2 run rqt_image_view rqt_image_view`로 `/v10/<cam>/debug_image` |
+| 카메라 영상 보기 | PC2에서 `--show`, 또는 `ros2 run rqt_image_view rqt_image_view`로 `/<cam>/debug_image` |
 
 ---
 
