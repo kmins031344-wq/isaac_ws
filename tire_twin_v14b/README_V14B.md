@@ -30,3 +30,21 @@ PC2 (비전, 다른 PC 에서 따로 켤 때): `bash tire_twin_v14b/run_pc2_v14.
 ## YOLO 가중치
 `*.pt` 는 git 에 안 올라갑니다. `tire_twin_v14b/tire_cell_v14/yolo/runs/wheel_v2/weights/best.pt` 에 없으면
 `tire_twin_v14/tire_cell_v14/yolo/runs/wheel_v2/weights/best.pt` 를 씁니다 (이미 v14 에 넣어 둔 것 그대로 사용).
+
+## 시연 실행 (12/03, 웹 서버는 PC2)
+
+PC2 (먼저): 비전 노드 + 웹 서버 + 브라우저
+```bash
+bash ~/isaac_ws/tire_twin_v14b/start_pc2_v14.sh            # YOLO 없는 PC: --opencv, 검출 창: --show
+```
+PC1: Isaac + 작업 장면(그랜저, 작업 시작 대기) + PC2 와 ROS 연결
+```bash
+bash ~/isaac_ws/tire_twin_v14b/start_demo_pc1_v14.sh
+```
+- 브라우저: PC2 `http://localhost:8014` (다른 기기: `http://<PC2 주소>:8014`)
+- PC1 <-> PC2 는 ROS 2 로만 주고받음 (ROS_DOMAIN_ID 136)
+  - PC1 -> PC2: `/webui/state` (상태·작업 진행), `/webui/top/compressed` (CCTV), `/webui/cam/<gripper|nutrunner>/compressed`
+  - PC2 -> PC1: `/webui/cmd` (작업 시작 · 비상정지 · 재개)
+  - 측정 결과 그림은 PC2 비전 노드의 `/<cam>/debug_image` 를 PC2 웹이 바로 받음
+- Isaac 이 이미 켜져 있으면 Script Editor: `import web_ui_v14; web_ui_v14.start_ros()`
+- 예전처럼 PC1 에서 웹까지: `TIRE_WEB_LOCAL=1 bash start_demo_pc1_v14.sh` (또는 `web_ui_v14.start()`)

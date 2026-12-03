@@ -361,6 +361,7 @@ def _robotcams(stage, on):
         jpg = _jpeg(rgb, 75)
         with _S["lock"]:
             _S["cam_jpg"][name] = jpg
+        _pub_jpg(name, jpg)
 
 
 def _on_debug(cam, msg):
@@ -406,6 +407,85 @@ def _ros_debug():
             print(TAG, "ros debug image:", ex)
 
 
+# ---------------------------------------------------------------------------------------------- (12/03) PC2 웹 서버로 분리: ROS 로 상태·영상 보내고 명령 받기
+#   /webui/state  (std_msgs/String, JSON: 화면 상태 + 작업 진행 목록 + rev)   PC1 -> PC2
+#   /webui/top/compressed, /webui/cam/<gripper|nutrunner>/compressed (sensor_msgs/CompressedImage, JPEG)   PC1 -> PC2
+#   /webui/cmd    (std_msgs/String, JSON: {"cmd": start|estop|resume|car|intrude|seen, "body": {...}})   PC2 -> PC1
+def _on_cmd(msg):
+    try:
+        d = json.loads(msg.data)
+    except Exception:  # noqa: BLE001
+        return
+    cmd, body = d.get("cmd"), d.get("body") or {}
+    with _S["lock"]:
+        _S["seen_remote"] = time.time()                      # PC2 에서 누가 보고 있음 -> 영상 렌더
+        if cmd in ("estop", "resume", "car", "start", "intrude"):
+            if cmd in ("car", "start") and body.get("car") not in CAR_LABEL:
+                return
+            _S["cmds"].append((cmd, body))
+
+
+def _ros_link():
+    """셀의 ROS 2 노드(v14_cell)에 웹 UI 용 발행·구독을 붙임. 없으면 None"""
+    if not _S.get("ros_mode"):
+        return None
+    try:
+        import ros_bridge_v14 as RB
+        if not RB.init():
+            return None
+        node = RB._S.get("node")
+        if node is None:
+            return None
+        if _S.get("link_node") != id(node):
+            from sensor_msgs.msg import CompressedImage
+            from std_msgs.msg import String
+            _S["rpub"] = {"state": node.create_publisher(String, "/webui/state", 2),
+                          "top": node.create_publisher(CompressedImage, "/webui/top/compressed", 1),
+                          "gripper": node.create_publisher(CompressedImage, "/webui/cam/gripper/compressed", 1),
+                          "nutrunner": node.create_publisher(CompressedImage, "/webui/cam/nutrunner/compressed", 1)}
+            node.create_subscription(String, "/webui/cmd", _on_cmd, 10)
+            _S["link_node"], _S["sent_rev"], _S["sent_t"] = id(node), -1, 0.0
+            print(TAG, "ROS link up: /webui/state, /webui/top|cam/*/compressed  <-  /webui/cmd")
+        return _S["rpub"]
+    except Exception as ex:  # noqa: BLE001
+        if time.time() - _S.get("link_err", 0.0) > 10.0:
+            _S["link_err"] = time.time()
+            print(TAG, "ROS link:", ex)
+        return None
+
+
+def _pub_jpg(key, jpg):
+    pub = (_S.get("rpub") or {}).get(key) if _S.get("ros_mode") else None
+    if pub is None or not jpg:
+        return
+    try:
+        from sensor_msgs.msg import CompressedImage
+        m = CompressedImage()
+        m.format = "jpeg"
+        m.data = jpg
+        pub.publish(m)
+    except Exception as ex:  # noqa: BLE001
+        print(TAG, "jpeg publish:", ex)
+
+
+def _pub_state(now):
+    pubs = _ros_link()
+    if not pubs:
+        return
+    with _S["lock"]:
+        if _S["rev"] == _S["sent_rev"] and now - _S["sent_t"] < 1.0:
+            return
+        st = dict(_S["state"])
+        st["rev"] = _S["rev"]
+        st["log"] = [{k: v for k, v in e.items() if k != "key" and not k.startswith("_")} for e in _S["log"]]
+        st["pc1_wall"] = now
+        _S["sent_rev"], _S["sent_t"] = _S["rev"], now
+    from std_msgs.msg import String
+    m = String()
+    m.data = json.dumps(st, ensure_ascii=False)
+    pubs["state"].publish(m)
+
+
 def _topcam(stage, on):
     """탑뷰 카메라를 만들고 (세션 레이어) 한 장 받아 JPEG 로. 보는 사람이 없으면 렌더 제품을 닫음"""
     import vision_capture as VC
@@ -436,6 +516,7 @@ def _topcam(stage, on):
     jpg = _jpeg(rgb, TOP_VIEW["quality"])
     with _S["lock"]:
         _S["jpg"], _S["jpg_t"] = jpg, time.time()
+    _pub_jpg("top", jpg)
 
 
 def set_top(cx=None, cy=None, width_m=None, height_m=None):
@@ -492,12 +573,20 @@ def _tick(_e=None):
         m, ctl = _ctl()
         tl = omni.timeline.get_timeline_interface()
         stage = omni.usd.get_context().get_stage()
+        if _S.get("ros_mode"):
+            _ros_link()
+            try:
+                import ros_bridge_v14 as RB
+                RB.spin()                                         # /webui/cmd 받기
+            except Exception:  # noqa: BLE001
+                pass
         with _S["lock"]:
             cmds, _S["cmds"] = _S["cmds"], []
-            watching = now - _S["seen"] < 3.0
+            watching = now - max(_S["seen"], _S.get("seen_remote", 0.0)) < 3.0
         if ctl is None or stage is None or not getattr(ctl, "ready", True) and ctl.car_key is None:
             with _S["lock"]:
                 _S["state"] = {"connected": True, "status": "idle", "status_text": "작업 준비 안 됨", "cars": CAR_LABEL}
+            _pub_state(now)
             return
         # ---- 명령
         for cmd, b in cmds:
@@ -599,8 +688,10 @@ def _tick(_e=None):
                            "intruder": _S["intruder"], "has_video": True,
                            "can_start": bool(not (_S["estop"] or _S["trip"] or pend) and (done or not playing)),
                            "shot_rev": _S.get("shot_rev", 0)}
+        _pub_state(now)
         _vision_check(now)
-        _ros_debug()
+        if not _S.get("ros_mode"):
+            _ros_debug()
         # ---- 탑뷰
         if watching and now >= _S["next_jpg"]:
             _S["next_jpg"] = now + 1.0 / max(1.0, float(TOP_VIEW["hz"]))
@@ -685,6 +776,16 @@ def _vision_check(now):
         v["state"] = "spawned" if v["proc"] else "missing"
 
 
+def start_ros():
+    """(12/03) PC1 용: 웹 서버 없이 ROS 로만 상태·영상을 보내고 명령을 받음. 웹 서버는 PC2 (web_pc2_v14.py)
+    Isaac Sim 안에서:  import web_ui_v14; web_ui_v14.start_ros()"""
+    import omni.kit.app
+    _S["ros_mode"] = True
+    _S["sub"] = omni.kit.app.get_app().get_update_event_stream().create_subscription_to_pop(_tick, name="web_ui_v14")
+    _ros_link()
+    return "ROS: /webui/state, /webui/top/compressed, /webui/cam/*/compressed  <-  /webui/cmd"
+
+
 def start(port=8014, vision=True, show=False):
     """Isaac Sim 안에서 부름. vision=True: 비전 노드가 없으면 같이 켬 (show=True 면 비전 노드 자체 창도 띄움. 기본은 웹 화면만)"""
     import omni.kit.app
@@ -698,6 +799,7 @@ def start(port=8014, vision=True, show=False):
 def stop(vision=True):
     """웹 UI 끄기. vision=True 면 여기서 띄운 비전 노드도 끔"""
     _S["sub"] = None
+    _S["ros_mode"] = False
     v = _S.get("vis") or {}
     if vision and v.get("proc") is not None and v["proc"].poll() is None:
         import signal
