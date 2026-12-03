@@ -2,10 +2,10 @@
 """
 Isaac Sim 쪽 ROS 2 연결 (rclpy, 아이작심 내장 ROS 2 라이브러리 사용).
 촬영 한 번 = 같은 시각 도장으로 네 토픽 + 요청 한 줄을 내보냄:
-  /v10/<cam>/color/image_raw (rgb8)   /v10/<cam>/depth/image_rect_raw (32FC1, m)
-  /v10/<cam>/color/camera_info        /v10/<cam>/camera_pose (PoseStamped, world <- 카메라 광학축)
-  /v10/vision/request (String, JSON: id, cam, kind, car, corner)
-비전 노드(vision_node.py)가 /v10/vision/result (String, JSON) 로 답함.   <cam> = gripper | nutrunner
+  /<cam>/color/image_raw (rgb8)   /<cam>/depth/image_rect_raw (32FC1, m)
+  /<cam>/color/camera_info        /<cam>/camera_pose (PoseStamped, world <- 카메라 광학축)
+  /vision/request (String, JSON: id, cam, kind, car, corner)
+비전 노드(vision_node.py)가 /vision/result (String, JSON) 로 답함.   <cam> = gripper | nutrunner
 """
 import json
 
@@ -31,13 +31,13 @@ def init():
             rclpy.init()
         node = rclpy.create_node("v14_cell")
         for cam in ("gripper", "nutrunner"):
-            _S["pub"][cam] = (node.create_publisher(Image, "/v10/%s/color/image_raw" % cam, 5), node.create_publisher(Image, "/v10/%s/depth/image_rect_raw" % cam, 5),
-                              node.create_publisher(CameraInfo, "/v10/%s/color/camera_info" % cam, 5), node.create_publisher(PoseStamped, "/v10/%s/camera_pose" % cam, 5))
-            _S["pub"][cam + "_stream"] = node.create_publisher(Image, "/v10/%s/stream/image_raw" % cam, 2)
-            _S["pub"][cam + "_sdepth"] = node.create_publisher(Image, "/v10/%s/stream/depth" % cam, 2)
-        _S["req"] = node.create_publisher(String, "/v10/vision/request", 5)
-        node.create_subscription(String, "/v10/vision/result", lambda m: _S["inbox"].append(m.data), 10)
-        node.create_subscription(String, "/v10/vision/heartbeat", _on_heartbeat, 5)       # v14: PC2 비전 노드 살아 있음 신호
+            _S["pub"][cam] = (node.create_publisher(Image, "/%s/color/image_raw" % cam, 5), node.create_publisher(Image, "/%s/depth/image_rect_raw" % cam, 5),
+                              node.create_publisher(CameraInfo, "/%s/color/camera_info" % cam, 5), node.create_publisher(PoseStamped, "/%s/camera_pose" % cam, 5))
+            _S["pub"][cam + "_stream"] = node.create_publisher(Image, "/%s/stream/image_raw" % cam, 2)
+            _S["pub"][cam + "_sdepth"] = node.create_publisher(Image, "/%s/stream/depth" % cam, 2)
+        _S["req"] = node.create_publisher(String, "/vision/request", 5)
+        node.create_subscription(String, "/vision/result", lambda m: _S["inbox"].append(m.data), 10)
+        node.create_subscription(String, "/vision/heartbeat", _on_heartbeat, 5)       # v14: PC2 비전 노드 살아 있음 신호
         _S["node"], _S["ok"] = node, True
         print("[ros_bridge_v14] ROS 2 node 'v14_cell' up")
     except Exception as e:  # noqa: BLE001
@@ -136,7 +136,7 @@ def publish_shot(cam, rgb, depth, K, T_wc, t_sim, req, resend=0):
 
 
 def publish_stream(cam, rgb, t_sim, depth=None):
-    """실시간 보기용 컬러 (rqt_image_view 로 /v10/<cam>/stream/image_raw)"""
+    """실시간 보기용 컬러 (rqt_image_view 로 /<cam>/stream/image_raw)"""
     if not _S["ok"]:
         return
     from sensor_msgs.msg import Image

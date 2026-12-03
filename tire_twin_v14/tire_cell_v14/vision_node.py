@@ -15,10 +15,10 @@ v14 비전 ROS 2 노드: 아이작심이 보낸 D455 컬러·깊이·camera_info
      차량 스캔은 OpenCV 그대로. 결과 JSON 의 "detector" = 실제로 쓴 방식 (yolo | hybrid | opencv | opencv-fallback)
 
 받는 토픽 (<cam> = gripper | nutrunner):
-  /v10/<cam>/color/image_raw, /v10/<cam>/depth/image_rect_raw, /v10/<cam>/color/camera_info, /v10/<cam>/camera_pose, /v10/vision/request
+  /<cam>/color/image_raw, /<cam>/depth/image_rect_raw, /<cam>/color/camera_info, /<cam>/camera_pose, /vision/request
 내는 토픽:
-  /v10/vision/result (std_msgs/String, JSON)     /v10/<cam>/wheel_pose (PoseStamped, world: 위치 = 휠 중앙 면 중심, z축 = 휠 바깥 방향)
-  /v10/<cam>/nuts (PoseArray, world)             /v10/<cam>/debug_image (rgb8: 노란 원 = 림, 빨간 원 = 너트)  -> rqt_image_view 로도 볼 수 있음
+  /vision/result (std_msgs/String, JSON)     /<cam>/wheel_pose (PoseStamped, world: 위치 = 휠 중앙 면 중심, z축 = 휠 바깥 방향)
+  /<cam>/nuts (PoseArray, world)             /<cam>/debug_image (rgb8: 노란 원 = 림, 빨간 원 = 너트)  -> rqt_image_view 로도 볼 수 있음
 """
 import json
 import os
@@ -92,27 +92,27 @@ class VisionNode(Node):
         self.buf = {}                       # (cam, sec, nanosec) -> dict(rgb, depth, K, T)
         self._vz_mtime = os.path.getmtime(VZ.__file__)
         self.reqs = {}                      # (cam, sec, nanosec) -> request dict
-        self.pub_res = self.create_publisher(String, "/v10/vision/result", 10)
+        self.pub_res = self.create_publisher(String, "/vision/result", 10)
         # v14: 살아 있음 신호 (0.5 초마다). PC1 은 이 신호가 끊기면 셀 전체를 멈춤 (PC2 없이는 동작 안 함)
-        self.pub_hb = self.create_publisher(String, "/v10/vision/heartbeat", 5)
+        self.pub_hb = self.create_publisher(String, "/vision/heartbeat", 5)
         self._hb_n = 0
         self.create_timer(0.5, self.heartbeat)
         self.pub = {}
         for cam in CAMS:
-            self.pub[cam] = (self.create_publisher(PoseStamped, "/v10/%s/wheel_pose" % cam, 5), self.create_publisher(PoseArray, "/v10/%s/nuts" % cam, 5),
-                             self.create_publisher(Image, "/v10/%s/debug_image" % cam, 5))
-            self.create_subscription(Image, "/v10/%s/color/image_raw" % cam, lambda m, c=cam: self.on(c, "rgb", m), 5)
-            self.create_subscription(Image, "/v10/%s/depth/image_rect_raw" % cam, lambda m, c=cam: self.on(c, "depth", m), 5)
-            self.create_subscription(CameraInfo, "/v10/%s/color/camera_info" % cam, lambda m, c=cam: self.on(c, "K", m), 5)
-            self.create_subscription(PoseStamped, "/v10/%s/camera_pose" % cam, lambda m, c=cam: self.on(c, "T", m), 5)
-        self.create_subscription(String, "/v10/vision/request", self.on_req, 10)
-        # 실시간 보기: 640x400 컬러 + 깊이 스트림마다 검출해서 초록색으로 그린 그림을 /v10/<cam>/stream/annotated 로 냄
+            self.pub[cam] = (self.create_publisher(PoseStamped, "/%s/wheel_pose" % cam, 5), self.create_publisher(PoseArray, "/%s/nuts" % cam, 5),
+                             self.create_publisher(Image, "/%s/debug_image" % cam, 5))
+            self.create_subscription(Image, "/%s/color/image_raw" % cam, lambda m, c=cam: self.on(c, "rgb", m), 5)
+            self.create_subscription(Image, "/%s/depth/image_rect_raw" % cam, lambda m, c=cam: self.on(c, "depth", m), 5)
+            self.create_subscription(CameraInfo, "/%s/color/camera_info" % cam, lambda m, c=cam: self.on(c, "K", m), 5)
+            self.create_subscription(PoseStamped, "/%s/camera_pose" % cam, lambda m, c=cam: self.on(c, "T", m), 5)
+        self.create_subscription(String, "/vision/request", self.on_req, 10)
+        # 실시간 보기: 640x400 컬러 + 깊이 스트림마다 검출해서 초록색으로 그린 그림을 /<cam>/stream/annotated 로 냄
         self.live = {}
         self.pub_live = {}
         for cam in CAMS:
-            self.pub_live[cam] = self.create_publisher(Image, "/v10/%s/stream/annotated" % cam, 2)
-            self.create_subscription(Image, "/v10/%s/stream/image_raw" % cam, lambda m, c=cam: self.on_live(c, "rgb", m), 2)
-            self.create_subscription(Image, "/v10/%s/stream/depth" % cam, lambda m, c=cam: self.on_live(c, "depth", m), 2)
+            self.pub_live[cam] = self.create_publisher(Image, "/%s/stream/annotated" % cam, 2)
+            self.create_subscription(Image, "/%s/stream/image_raw" % cam, lambda m, c=cam: self.on_live(c, "rgb", m), 2)
+            self.create_subscription(Image, "/%s/stream/depth" % cam, lambda m, c=cam: self.on_live(c, "depth", m), 2)
         self.get_logger().info("v14_vision ready (detector %s, OpenCV %s)%s. Waiting for shots from Isaac Sim ..." % (
             self.detector + (" + opencv fallback" if self.detector == "yolo" and self.fallback else ""), cv2.__version__, ", window on" if show else ""))
 
