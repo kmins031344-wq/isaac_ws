@@ -32,6 +32,14 @@ async def _go():
             url = web_ui_v14.start(port=PORT)
         else:                                               # 기본: 웹 서버는 PC2. 여기서는 ROS 로 상태·영상만 보냄
             url = web_ui_v14.start_ros()
+        if os.environ.get("TIRE_VIEW", "auto") == "auto":   # (12/04) Isaac 화면 앵글 전환 켜기 (자유 시점으로 시작: TIRE_VIEW=free). Isaac 의 '화면' 창에서 바꿈
+            import demo_cam_v14
+            demo_cam_v14.start()
+        try:                                                # 앵글 전환 / 자유 시점 버튼 창 (PC1 Isaac 에만)
+            import demo_cam_v14
+            demo_cam_v14.panel()
+        except Exception:  # noqa: BLE001
+            carb.log_warn("[autostart_v14] 화면 버튼 창 실패:\n" + traceback.format_exc())
         carb.log_warn("[autostart_v14] 준비 완료. %s" % url)
         print("[autostart_v14] ready:", url, flush=True)
     except Exception:  # noqa: BLE001

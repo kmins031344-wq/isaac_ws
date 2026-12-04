@@ -34,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import v14_layout as L  # noqa: E402
 
+CORR_SLEW_DEG = 0.8      # (12/04) 비전 보정(관절 각도 차)이 0.1 s 에 바뀔 수 있는 최대 [deg] = 8 deg/s. 특이점 근처 IK 답 튐 막기
 TAG = "[cell_v14]"
 _state = {}
 BANDWIDTH_HZ = 15.0
@@ -1572,9 +1573,13 @@ class Controller:
                     cn = "clearance check %s: jaws need %.0f mm outside the tire (r %.0f mm); free space at the 4 jaw directions is %.0f mm min -> %s" % (
                         c, 1000 * need, 1000 * cm["tire_r"], 1000 * c0, "OK as planned" if roll_img == 0 else "NOT enough; gripper turned %+d deg about the wheel axis, there %.0f mm min" % (roll_img, 1000 * mn(roll_img)))
                 else:
-                    cn = "FAIL clearance check %s: jaws need %.0f mm but best is %.0f mm at any angle within +-40 deg -> stopped for the operator" % (c, 1000 * need, 1000 * max(mn(d) for d in range(-40, 45, 5)))
-                    self.fails.append([round(self.t, 2), c, cn])
-                    self.tl.pause()
+                    # (12/04) 경고만 하고 계획대로 진행: 차에 달린 휠을 찍으면 타이어 옆 펜더·차체를 장애물로 봐서 4 mm 로 나옴 (실제로는 조가 정상 진입).
+                    #          멈추게 하려면 self.clr_stop = True
+                    cn = "WARN clearance check %s: jaws need %.0f mm but best measured is %.0f mm at any angle within +-40 deg (fender/body next to the tire seen as obstacle) -> continuing as planned" % (c, 1000 * need, 1000 * max(mn(d) for d in range(-40, 45, 5)))
+                    self.warns = getattr(self, "warns", []) + [[round(self.t, 2), c, cn]]
+                    if getattr(self, "clr_stop", False):
+                        self.fails.append([round(self.t, 2), c, cn])
+                        self.tl.pause()
                 self.clr_log = getattr(self, "clr_log", []) + [{"t": round(self.t, 2), "c": c, "need_mm": 1000 * need, "tire_r_mm": 1000 * cm["tire_r"], "min_mm_planned": 1000 * c0, "roll_deg": roll_img,
                                                                  "min_mm_by_roll": {str(d): round(1000 * mn(d), 1) for d in range(-40, 45, 5)}}]
                 self.evrows.append([round(self.t, 2), side, "clearance", c, cn])
@@ -1681,7 +1686,13 @@ class Controller:
                     q2, ok = arm.ik(M[:3, :3] @ p + M[:3, 3], M[:3, :3] @ d, np.radians(Q[i] + prev), iters=60, up=M[:3, :3] @ arm.spoke0(np.radians(Q[i])))   # v14: 축 둘레 각도까지 (허브가 돌아가 있으면 헤드도 같이 돎)
                     q2 = np.degrees(q2)
                 if ok and np.max(np.abs(q2 - Q[i])) < 60.0:
-                    prev = q2 - Q[i]
+                    # (12/04) 보정 변화량 제한: 팔이 펴지는 자세(특이점) 근처에서 IK 답이 다른 자세로 튀면 목표가 한 프레임에 수 도씩 뒤집혀
+                    #          팔이 출렁거림 (너트 로봇 팔 접기 45~46 s: J2/J3 -4 -> +5 deg, J1/J4 -9 deg). 0.1 s 마다 최대 CORR_SLEW_DEG 만 따라감
+                    step = (q2 - Q[i]) - prev
+                    lim = CORR_SLEW_DEG * (0.1 / 0.1)
+                    if np.max(np.abs(step)) > lim:
+                        step = step * (lim / np.max(np.abs(step)))
+                    prev = prev + step
                     n_ok += 1
                 dq[i] = prev
             # 이미 적용 중이던 보정에서 새 보정으로 1 초에 걸쳐 넘어감 (목표가 튀지 않게), 겹치는 예전 구간은 잘라냄
@@ -1851,11 +1862,31 @@ class Controller:
                 for _ in range(4):
                     await kit_app.get_app().next_update_async()
                 if self.tl.is_stopped():
-                    with self.sl():
-                        self.choose_car()
-                        self.clean_car_xforms()
-                    await self.refresh_car()
+                    if self.__dict__.pop("_keep_car", False):       # (12/04) 준비 중 재생을 막으려고 세운 것: 같은 차를 다시 깨끗이 불러옴
+                        await self.refresh_car()
+                    else:
+                        with self.sl():
+                            self.choose_car()
+                            self.clean_car_xforms()
+                        await self.refresh_car()
+                    if self.__dict__.pop("_play_after_ready", False):
+                        for _ in range(30):
+                            await kit_app.get_app().next_update_async()
+                        if self.tl.is_stopped() and self.ready:
+                            print(TAG, "car ready -> Play")
+                            self.tl.play()
             asyncio.ensure_future(_after_stop())
+        elif e.type == int(tp.PLAY) and not getattr(self, "ready", True):
+            # (12/04) 차를 불러오는 중(차 프림 끄고 켜기)에 재생하면 물리 도중 차가 다시 만들어져 튀어 날아감 -> 바로 정지, 같은 차로 준비가 끝나면 자동 재생
+            import asyncio
+            import omni.kit.app as kit_app
+            self._keep_car, self._play_after_ready = True, True
+            print(TAG, "Play while the car is still loading -> stopped; will play when the car is ready")
+
+            async def _block():
+                await kit_app.get_app().next_update_async()
+                self.tl.stop()
+            asyncio.ensure_future(_block())
         elif e.type == int(tp.PLAY) and self.done and getattr(self, "car_once", False):
             # (12/03) 작업이 다 끝나 멈춘 뒤 ▶ 재생: 정지 -> 다른 차종으로 바꿈 -> 처음부터 다시 재생
             import asyncio

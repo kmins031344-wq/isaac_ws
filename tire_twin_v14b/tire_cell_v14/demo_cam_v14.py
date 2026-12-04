@@ -10,6 +10,8 @@
       DC.stop()                                   # 끄기 (카메라는 그 자리에 둠)
       DC.cuts()                                   # 이번 실행의 화면 전환 시각표 보기
       DC.show("nut_close")                        # 화면 하나만 보기 (자리 확인용)
+      DC.set_mode("auto" | "free")                # 앵글 전환 / 자유 시점
+      DC.panel()                                  # Isaac 안에 [앵글 전환] [자유 시점] 버튼 창 (PC1 자동 실행 때 같이 뜸)
 
 화면(SHOTS) 을 고치려면: eye/target 값을 바꾸고 DC.start() 다시.  anchor "wheel" = y 를 그 바퀴 중심 기준으로 (뒷바퀴 작업 때 같이 따라감)
 """
@@ -170,3 +172,49 @@ def show(name, wheel=0):
     ctl = _ctl()
     _S["manual"] = name
     _apply(*_pose(ctl, name, wheel))
+
+
+def mode():
+    """지금 화면 모드: "auto" (앵글 전환) | "free" (자유 시점)"""
+    return "auto" if _S.get("sub") is not None and not _S.get("manual") else "free"
+
+
+def set_mode(m):
+    """(12/04) "auto" = 앵글 전환 (작업 단계에 맞춰 카메라 자동), "free" = 자유 시점 (카메라 그대로, 마우스로 마음대로)"""
+    if m == "auto":
+        if mode() != "auto":
+            start()
+    elif m == "free":
+        if _S.get("sub") is not None:
+            stop()
+        _S["manual"] = None
+    return mode()
+
+
+def panel():
+    """(12/04) PC1 Isaac 안에 작은 창: [앵글 전환] [자유 시점] 버튼 (웹 UI 에는 없음)"""
+    import omni.ui as ui
+    if _S.get("win") is not None:
+        _S["win"].visible = True
+        _refresh_panel()
+        return _S["win"]
+    win = ui.Window("Isaac 화면", width=260, height=92)
+    with win.frame:
+        with ui.VStack(spacing=6, height=0):
+            ui.Label("카메라", height=18)
+            with ui.HStack(spacing=6, height=34):
+                _S["b_auto"] = ui.Button("앵글 전환", clicked_fn=lambda: (set_mode("auto"), _refresh_panel()))
+                _S["b_free"] = ui.Button("자유 시점", clicked_fn=lambda: (set_mode("free"), _refresh_panel()))
+    _S["win"] = win
+    _refresh_panel()
+    return win
+
+
+def _refresh_panel():
+    on = {"background_color": 0xFF2B2F36, "color": 0xFFFFFFFF}
+    off = {"background_color": 0xFF5A5D63, "color": 0xFFB0B3B8}
+    m = mode()
+    for k, name in (("b_auto", "auto"), ("b_free", "free")):
+        b = _S.get(k)
+        if b is not None:
+            b.style = {"Button": on if m == name else off, "Button.Label": {"color": on["color"] if m == name else off["color"]}}

@@ -384,12 +384,22 @@ def tire_and_clearance(depth, K, det, jaw_deg=(45, 135, 225, 315), reach=0.20, z
     if len(r_out) < 20:
         return {"ok": False, "why": "tire sidewall not visible"}
     tire_r = float(np.median(r_out)) + 0.0028           # 정면에서 보이는 옆면 끝이 실제 바깥 반지름보다 조금 안쪽: 4차종 17장에서 -2.6~-3.0 mm -> 보정
-    space = ok & (rho > tire_r + 0.004) & (rho < tire_r + 0.15) & (d > -0.02) & (d < reach)
+    # (12/04) 타이어 자신을 장애물로 보지 않게: 방향마다 타이어 가장자리(평균 반지름보다 몇 mm 더 나온 옆면 끝·숄더)에서
+    #         1 cm 넘는 틈 없이 이어진 점들은 타이어로 보고 뺌 (이어진 끝이 30 mm 안일 때만. 더 길면 붙은 물체로 보고 예전처럼 보수적으로)
+    space = ok & (rho > tire_r - 0.01) & (rho < tire_r + 0.15) & (d > -0.02) & (d < reach)
     prof = np.full(72, 0.15)
     for b in range(72):
-        m = space & (bins == b)
-        if m.sum() > 8:
-            prof[b] = float(np.percentile(rho[m], 2) - tire_r)
+        rr = np.sort(rho[space & (bins == b)]) - tire_r
+        k = 0
+        if len(rr) and rr[0] < 0.004:                                # 타이어 가장자리에서 시작하는 점들
+            gaps = np.nonzero(np.diff(rr) > 0.010)[0]
+            end = rr[gaps[0]] if len(gaps) else rr[-1]
+            if end <= TIRE_EDGE_ALLOW:
+                k = gaps[0] + 1 if len(gaps) else len(rr)
+        rest = rr[k:]
+        rest = rest[rest > 0.004]
+        if len(rest) > 8:
+            prof[b] = float(np.percentile(rest, 2))
     clr = {}
     for a in jaw_deg:
         idx = [(int(a // 5) + k) % 72 for k in (-2, -1, 0, 1, 2)]                   # 조 폭 ±12 도
@@ -560,6 +570,7 @@ def seat_check(depth, K, det, r_in=0.0045, nominal=0.023):
     return {"ok": True, "depths": out, "proud_mm": 1000 * (float(np.mean(good)) - nominal), "spread_mm": 1000 * (max(good) - min(good)), "n": len(good)}
 
 
+TIRE_EDGE_ALLOW = 0.030   # (12/04) 타이어 가장자리에서 이어진 점을 타이어로 볼 최대 거리 [m]
 JAW_NEED = 0.079          # 집게 하나가 타이어 바깥으로 차지하는 두께 74 mm + 여유 5 mm
 JAW_HALF_W = 0.045        # 집게 패드 폭 90 mm 의 절반
 
