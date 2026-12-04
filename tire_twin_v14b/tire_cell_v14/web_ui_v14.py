@@ -612,7 +612,7 @@ def _tick(_e=None):
                 _S["estop"], _S["trip"] = False, None
                 tl.stop()                                             # 정지 -> cell_v14 가 몇 프레임 뒤 그 차를 고르고 계획을 읽음
                 _S["pending"] = {"car": b["car"], "play_at": now + 2.0}
-            elif cmd == "start":
+            elif cmd == "start" and False:                            # (12/03) 작업 시작 버튼 꺼 둠 (차를 다시 불러오다 차가 튀는 문제). 작업은 Isaac 쪽에서 시작
                 # (12/03) 작업자가 차종·바퀴를 넣고 '작업 시작' -> 그 차로 준비 -> 로봇 시작. 작업 중이면 무시
                 if _S["estop"] or _S["trip"] or _S["pending"] or (tl.is_playing() and not ctl.done):
                     continue

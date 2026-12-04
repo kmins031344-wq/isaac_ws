@@ -98,6 +98,8 @@ class WebBridge(Node):
                     W._S["rev"] += 1
                     self.get_logger().warn("PC1 Isaac 소식 끊김")
         for cmd, body in cmds:
+            if cmd == "start":                                            # (12/03) 작업 시작 버튼 꺼 둠: PC1 로 보내지 않음
+                continue
             if cmd in ("start", "car"):
                 self.start_sent = now
             self.send(cmd, body)

@@ -670,6 +670,24 @@ def plan_side(info, side, n_wheels, arm, nar, verbose=True):
         qn.run(t, dur, path)
         return t + dur
 
+    def nret(t, path, v=None, stops=True):
+        """(12/03) 일을 마치고 돌아가는 동작: fold_slow_n 배 느리게.
+        stops=True: 경유점마다 속도 0 (팔 접기처럼 몇 점만 있는 관절 경로: 꺾이는 점에서 속도가 튀지 않게)
+        stops=False: 촘촘한 직선 경로(빼기 등)는 한 번에 부드럽게, 시간만 늘림"""
+        k = float(S.get("fold_slow_n", 1.0))
+        segs = list(zip(path[:-1], path[1:])) if stops else [(path[0], path[-1])]
+        parts = [[a_, b_] for a_, b_ in zip(path[:-1], path[1:])] if stops else [list(path)]
+        for (a_, b_), seg in zip(segs, parts):
+            if stops and float(np.max(np.abs(np.asarray(b_) - np.asarray(a_)))) < 1e-6:
+                continue
+            dur = max(nar.duration(seg, 1.5 * S["robot_margin_n"]), 0.3)
+            if v:
+                pa, pb = nar.tip(seg[0])[0], nar.tip(seg[-1])[0]
+                dur = max(dur, float(np.linalg.norm(pb - pa)) / v * 1.5)
+            qn.run(t, dur * k, seg)
+            t += dur * k
+        return t
+
     def nconst(t, path, dur):
         qn.run(t, dur, path, ease=False)
         return t + dur
@@ -722,8 +740,8 @@ def plan_side(info, side, n_wheels, arm, nar, verbose=True):
         t = ngo(t, d["out"], S["v_free"])
         log("nut_robot", "너트 5개 동시 풀기", t0, t, w)
         t0 = t
-        t = ngo(t, d["app"][::-1], S["v_free"])
-        t = ngo(t, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
+        t = nret(t, d["app"][::-1], S["v_free"], stops=False)
+        t = nret(t, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
         log("nut_robot", "팔 접기 (너트 5개는 소켓에 문 채로)", t0, t, w)
         ev(t, "clamp_off_ready", w=w)
         return t
@@ -734,7 +752,7 @@ def plan_side(info, side, n_wheels, arm, nar, verbose=True):
         t = ngo(t, [qn.q.copy(), fold_at(d["look"][0]), d["look"]])
         ev(t + 0.4, "look_hub", w=w)
         log("nut_robot", "카메라로 스터드 확인", t, t + 0.8, w)
-        return ngo(t + 0.8, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
+        return nret(t + 0.8, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
 
     def tighten(t, w):
         d = NP[w]
@@ -753,8 +771,8 @@ def plan_side(info, side, n_wheels, arm, nar, verbose=True):
         t = ngo(t, d["in"][::-1], S["v_free"])
         log("nut_robot", "너트 5개 동시 조임", t0, t, w)
         t0 = t
-        t = ngo(t, d["app"][::-1], S["v_free"])
-        t = ngo(t, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
+        t = nret(t, d["app"][::-1], S["v_free"], stops=False)
+        t = nret(t, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
         log("nut_robot", "팔 접기", t0, t, w)
         return t
 
@@ -773,7 +791,7 @@ def plan_side(info, side, n_wheels, arm, nar, verbose=True):
             ev(t, "nut_store", w=w, k=k, ring=ring)
         t = ngo(t, d["eng"][::-1], 0.10)
         t = ngo(t, d["in"][::-1], S["v_free"])
-        t = ngo(t, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
+        t = nret(t, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
         ev(t, "plate_off", w=w)
         log("nut_robot", "너트 5개를 보관판 %s 원에 조여 둠 (소켓 비움)" % ("바깥", "안쪽")[ring], t0, t, w)
         return t
@@ -795,7 +813,7 @@ def plan_side(info, side, n_wheels, arm, nar, verbose=True):
         t += S["breakaway_s"]
         t = nconst(t, d["thread"], S["thread_s"])
         t = ngo(t, d["out"], S["v_free"])
-        t = ngo(t, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
+        t = nret(t, [qn.q.copy(), fold_at(qn.q[0]), tuck_w[w]])
         ev(t, "plate_off", w=w)
         log("nut_robot", "보관판 %s 원의 너트 5개를 다시 묾" % ("바깥", "안쪽")[ring], t0, t, w)
         return t

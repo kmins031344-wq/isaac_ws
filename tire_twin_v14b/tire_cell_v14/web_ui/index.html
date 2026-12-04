@@ -174,7 +174,7 @@ $('car').addEventListener('blur',()=>{typing=false;const k=pick||match();if(k)ch
 $('car').addEventListener('keydown',e=>{if(e.key==='Enter'){const o=document.querySelector('#list .opt');if(o)o.dispatchEvent(new MouseEvent('mousedown'))}});
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{wheels=+b.dataset.w;segs()});
 function btns(){const b=$('start');b.disabled=!(S.can_start&&pick);b.textContent=S.can_start||S.status==='estop'?'▶ 작업 시작':'작업 중'}
-$('start').onclick=()=>{if(!pick||!S.can_start)return;post('start',{car:pick,wheels});pick=null;S.can_start=false;btns()};
+$('start').onclick=()=>{};   // (12/03) 작업 시작 버튼은 눌러도 아무 일도 안 함 (차를 다시 불러오다 차가 튀는 문제). 작업은 Isaac 쪽에서 시작
 function segs(){document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',+b.dataset.w===wheels))}
 $('estop').onclick=()=>post(S.estop?'resume':'estop');
 
