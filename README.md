@@ -1,5 +1,7 @@
 # 타이어 교체 로봇 셀 디지털 트윈 (V14)
 
+https://github.com/user-attachments/assets/08704068-e1ea-4ad4-b1e3-c1218b62de08
+
 NVIDIA Isaac Sim 위에서 **로봇 2대가 자동차 타이어(휠)를 떼어 내고, 새 타이어로 바꿔 다시 장착하는 정비 셀**을 물리 시뮬레이션으로 재현한 프로젝트입니다.
 카메라(RealSense D455)로 휠과 너트 위치를 인식해 로봇 동작을 보정하며, 인식은 ROS 2로 연결된 별도 PC에서 수행합니다.
 
@@ -9,9 +11,6 @@ NVIDIA Isaac Sim 위에서 **로봇 2대가 자동차 타이어(휠)를 떼어 �
 - 비전: **YOLO 인식** + 깊이 영상 기하 계산 (RANSAC 평면·원 맞춤). 휠·너트·허브의 위치는 YOLO가 찾고, 3D 위치는 기존 기하 계산으로 구합니다 ([OpenCV 대비 비교 결과](tire_twin_v14/docs/OpenCV_vs_YOLO_실측비교표.pdf)). 예전 OpenCV 인식은 `run_pc2_v14.sh --opencv`
 
 > 차량, 휠, 그리퍼, 너트 헤드는 공개 제원을 바탕으로 만든 **치수 기반 모델**이며 제조사 원본 CAD가 아닙니다.
-
-https://github.com/user-attachments/assets/08704068-e1ea-4ad4-b1e3-c1218b62de08
-
 ---
 
 ## 목차
